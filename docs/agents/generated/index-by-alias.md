@@ -53,6 +53,7 @@
 | configuration provider registry CLI | [`cli.configuration.portability.inspect`](../manifest.json) | `active` | `read_only` | [CLI and automation](../facets/cli-and-automation.md) |
 | Configure tab | [`settings.core.import_export`](../manifest.json) | `active` | `wordpress_write` | [Settings and extensions](../facets/settings-hooks-and-extensions.md) |
 | connected admin | [`addon.connected_environments.admin_page`](../manifest.json) | `experimental` | `wordpress_write` | [Settings and extensions](../facets/settings-hooks-and-extensions.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
+| connected config import | [`addon.connected_environments.config_import`](../manifest.json) | `experimental` | `remote_write` | [Settings and extensions](../facets/settings-hooks-and-extensions.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
 | connected environments | [`addon.connected_environments.observation`](../manifest.json) | `experimental` | `wordpress_write` | [Identity and storage](../facets/identity-storage-and-observability.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
 | connected environments page | [`addon.connected_environments.admin_page`](../manifest.json) | `experimental` | `wordpress_write` | [Settings and extensions](../facets/settings-hooks-and-extensions.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
 | ConnectedProtocol | [`protocol.connected.contracts`](../manifest.json) | `experimental` | `read_only` | [Identity and storage](../facets/identity-storage-and-observability.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
@@ -87,6 +88,7 @@
 | delete old crawled collections | [`cli.content_migration.storage.prune`](../manifest.json) | `active` | `filesystem_write` | [CLI and automation](../facets/cli-and-automation.md) |
 | delete proposal | [`proposal.core.intake`](../manifest.json) | `active` | `filesystem_write` | [Proposals and media](../facets/proposals-and-media.md) |
 | deliveries | [`addon.agency_control.scaffold`](../manifest.json) | `experimental` | `wordpress_write` | [Identity and storage](../facets/identity-storage-and-observability.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
+| download setup file | [`addon.connected_environments.config_import`](../manifest.json) | `experimental` | `remote_write` | [Settings and extensions](../facets/settings-hooks-and-extensions.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
 | download sync | [`transport.core.sync_packages`](../manifest.json) | `active` | `destructive` | [Identity and storage](../facets/identity-storage-and-observability.md) |
 | dry run | [`addon.agency_control.scaffold`](../manifest.json) | `experimental` | `wordpress_write` | [Identity and storage](../facets/identity-storage-and-observability.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
 | duplicate cleanup | [`proposal.core.cleanup`](../manifest.json) | `active` | `destructive` | [Proposals and media](../facets/proposals-and-media.md) |
@@ -111,6 +113,7 @@
 | hub admin panel | [`addon.agency_control.scaffold`](../manifest.json) | `experimental` | `wordpress_write` | [Identity and storage](../facets/identity-storage-and-observability.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
 | hub dashboard | [`addon.connected_environments.admin_page`](../manifest.json) | `experimental` | `wordpress_write` | [Settings and extensions](../facets/settings-hooks-and-extensions.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
 | hub status CLI | [`cli.agency.inspect`](../manifest.json) | `experimental` | `read_only` | [CLI and automation](../facets/cli-and-automation.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
+| import environment configuration | [`addon.connected_environments.config_import`](../manifest.json) | `experimental` | `remote_write` | [Settings and extensions](../facets/settings-hooks-and-extensions.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
 | in-page editor | [`addon.visual_editor.runtime`](../manifest.json) | `active` | `mixed` | [Entity Editor](../facets/entity-editor.md) |
 | inbox | [`addon.agency_control.scaffold`](../manifest.json) | `experimental` | `wordpress_write` | [Identity and storage](../facets/identity-storage-and-observability.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
 | include trashed forms | [`portability.third_party.wsform_form_export`](../manifest.json) | `active` | `filesystem_write` | [Core import/export](../facets/core-import-export.md) |
@@ -118,6 +121,7 @@
 | interpretation boundary | [`addon.content_migration.model_interpretation`](../manifest.json) | `active` | `remote_write` | [Content Migration add-on](../facets/content-migration-addon.md) |
 | intro handshake | [`addon.bricks.connected_onboarding`](../manifest.json) | `active` | `remote_write` | [Bricks add-on](../facets/bricks-addon.md) |
 | invitation form | [`addon.agency_control.scaffold`](../manifest.json) | `experimental` | `wordpress_write` | [Identity and storage](../facets/identity-storage-and-observability.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
+| invite --bundle-out | [`addon.connected_environments.config_import`](../manifest.json) | `experimental` | `remote_write` | [Settings and extensions](../facets/settings-hooks-and-extensions.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
 | job tracking | [`storage.core.snapshots`](../manifest.json) | `active` | `filesystem_write` | [Identity and storage](../facets/identity-storage-and-observability.md) |
 | JSON Entity Editor | [`entity_editor.core.inspect`](../manifest.json) | `active` | `read_only` | [Entity Editor](../facets/entity-editor.md) |
 | JSON export engine | [`engine.core.export`](../manifest.json) | `active` | `filesystem_write` | [Core import/export](../facets/core-import-export.md) |
@@ -170,6 +174,7 @@
 | Save JSON | [`entity_editor.core.write`](../manifest.json) | `active` | `wordpress_write` | [Entity Editor](../facets/entity-editor.md) |
 | seal portability backups | [`cli.core.portability_backups.secure`](../manifest.json) | `active` | `filesystem_write` | [CLI and automation](../facets/cli-and-automation.md) |
 | settings transfer | [`configuration.core.portability`](../manifest.json) | `active` | `mixed` | [Settings and extensions](../facets/settings-hooks-and-extensions.md) |
+| setup file | [`addon.connected_environments.config_import`](../manifest.json) | `experimental` | `remote_write` | [Settings and extensions](../facets/settings-hooks-and-extensions.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
 | shared rules profile | [`addon.bricks.configuration`](../manifest.json) | `active` | `remote_write` | [Bricks add-on](../facets/bricks-addon.md) |
 | signed command transport | [`addon.bricks.command_queue`](../manifest.json) | `active` | `remote_write` | [Bricks add-on](../facets/bricks-addon.md) |
 | single upload surface | [`planned.core.universal_upload_intake`](../manifest.json) | `planned` | `unknown` | [Core import/export](../facets/core-import-export.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
@@ -193,6 +198,7 @@
 | wp dbvc agency definitions | [`cli.agency.inspect`](../manifest.json) | `experimental` | `read_only` | [CLI and automation](../facets/cli-and-automation.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
 | wp dbvc agency events | [`cli.agency.inspect`](../manifest.json) | `experimental` | `read_only` | [CLI and automation](../facets/cli-and-automation.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
 | wp dbvc agency framework-status | [`cli.agency.inspect`](../manifest.json) | `experimental` | `read_only` | [CLI and automation](../facets/cli-and-automation.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
+| wp dbvc agency invitation-revoke | [`addon.connected_environments.config_import`](../manifest.json) | `experimental` | `remote_write` | [Settings and extensions](../facets/settings-hooks-and-extensions.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
 | wp dbvc agency invite | [`cli.agency.manage`](../manifest.json) | `experimental` | `wordpress_write` | [CLI and automation](../facets/cli-and-automation.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
 | wp dbvc agency override-approve | [`cli.agency.manage`](../manifest.json) | `experimental` | `wordpress_write` | [CLI and automation](../facets/cli-and-automation.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
 | wp dbvc agency release | [`cli.agency.manage`](../manifest.json) | `experimental` | `wordpress_write` | [CLI and automation](../facets/cli-and-automation.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
@@ -207,6 +213,8 @@
 | wp dbvc capabilities show | [`cli.core.capabilities.inspect`](../manifest.json) | `active` | `read_only` | [CLI and automation](../facets/cli-and-automation.md) |
 | wp dbvc config domains | [`cli.configuration.portability.inspect`](../manifest.json) | `active` | `read_only` | [CLI and automation](../facets/cli-and-automation.md) |
 | wp dbvc config status | [`cli.configuration.portability.inspect`](../manifest.json) | `active` | `read_only` | [CLI and automation](../facets/cli-and-automation.md) |
+| wp dbvc connected config-export | [`addon.connected_environments.config_import`](../manifest.json) | `experimental` | `remote_write` | [Settings and extensions](../facets/settings-hooks-and-extensions.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
+| wp dbvc connected config-import | [`addon.connected_environments.config_import`](../manifest.json) | `experimental` | `remote_write` | [Settings and extensions](../facets/settings-hooks-and-extensions.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
 | wp dbvc connected deliver | [`cli.connected.transport`](../manifest.json) | `experimental` | `remote_write` | [CLI and automation](../facets/cli-and-automation.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
 | wp dbvc connected enroll | [`cli.connected.transport`](../manifest.json) | `experimental` | `remote_write` | [CLI and automation](../facets/cli-and-automation.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
 | wp dbvc connected inventory | [`cli.connected.inspect`](../manifest.json) | `experimental` | `read_only` | [CLI and automation](../facets/cli-and-automation.md)<br>[Staged/planned/absent](../facets/staged-planned-and-absent.md) |
