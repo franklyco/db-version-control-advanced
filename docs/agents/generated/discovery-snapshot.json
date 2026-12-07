@@ -3,8 +3,8 @@
     "snapshot_status": "observed_unreviewed",
     "repository": {
         "scope": "repository_only",
-        "source_file_count": 502,
-        "source_fingerprint": "sha256:876000b7f84b7aa3be8379d22795c89e81de7c69d3bb19a38d18091113735415",
+        "source_file_count": 505,
+        "source_fingerprint": "sha256:ec61303d4acba6a078b962995b4a7d4c846dddc0fdba63f2f0523bf18727a230",
         "live_runtime_verified": false
     },
     "counts": {
@@ -12,7 +12,7 @@
         "admin_menus": 13,
         "bootstrap_includes": 138,
         "bootstrap_initializers": 19,
-        "cli_commands": 138,
+        "cli_commands": 142,
         "cli_namespaces": 13,
         "database_tables": 49,
         "documentation": 547,
@@ -21,7 +21,7 @@
         "rest_routes": 130,
         "scheduled_hooks": 3,
         "settings": 52,
-        "tests": 218
+        "tests": 220
     },
     "collections": {
         "admin_handlers": [
@@ -1943,7 +1943,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3010
+                    "line": 3132
                 }
             },
             {
@@ -1962,7 +1962,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3873
+                    "line": 3995
                 }
             },
             {
@@ -1977,7 +1977,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3629
+                    "line": 3751
                 }
             },
             {
@@ -1996,7 +1996,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2438
+                    "line": 2560
                 }
             },
             {
@@ -2014,7 +2014,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2728
+                    "line": 2850
                 }
             },
             {
@@ -2032,7 +2032,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2754
+                    "line": 2876
                 }
             },
             {
@@ -2051,7 +2051,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4362
+                    "line": 4484
                 }
             },
             {
@@ -2068,7 +2068,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4457
+                    "line": 4579
                 }
             },
             {
@@ -2083,7 +2083,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4485
+                    "line": 4607
                 }
             },
             {
@@ -2099,7 +2099,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4507
+                    "line": 4629
                 }
             },
             {
@@ -2118,7 +2118,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4420
+                    "line": 4542
                 }
             },
             {
@@ -2136,7 +2136,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2691
+                    "line": 2813
                 }
             },
             {
@@ -2151,7 +2151,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2963
+                    "line": 3085
                 }
             },
             {
@@ -2176,7 +2176,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2939
+                    "line": 3061
                 }
             },
             {
@@ -2194,7 +2194,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2989
+                    "line": 3111
                 }
             },
             {
@@ -2212,7 +2212,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2627
+                    "line": 2749
                 }
             },
             {
@@ -2225,7 +2225,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2558
+                    "line": 2680
                 }
             },
             {
@@ -2240,7 +2240,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4191
+                    "line": 4313
                 }
             },
             {
@@ -2255,7 +2255,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3172
+                    "line": 3294
                 }
             },
             {
@@ -2273,7 +2273,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2374
+                    "line": 2496
                 }
             },
             {
@@ -2292,7 +2292,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2403
+                    "line": 2525
                 }
             },
             {
@@ -2309,7 +2309,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3148
+                    "line": 3270
                 }
             },
             {
@@ -2327,7 +2327,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3259
+                    "line": 3381
                 }
             },
             {
@@ -2346,7 +2346,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3232
+                    "line": 3354
                 }
             },
             {
@@ -2359,7 +2359,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3393
+                    "line": 3515
                 }
             },
             {
@@ -2372,7 +2372,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3349
+                    "line": 3471
                 }
             },
             {
@@ -2385,7 +2385,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3310
+                    "line": 3432
                 }
             },
             {
@@ -2398,7 +2398,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3331
+                    "line": 3453
                 }
             },
             {
@@ -2418,7 +2418,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3292
+                    "line": 3414
                 }
             },
             {
@@ -2431,7 +2431,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3432
+                    "line": 3554
                 }
             },
             {
@@ -2447,7 +2447,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3414
+                    "line": 3536
                 }
             },
             {
@@ -2466,7 +2466,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3123
+                    "line": 3245
                 }
             },
             {
@@ -2479,7 +2479,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3942
+                    "line": 4064
                 }
             },
             {
@@ -2494,7 +2494,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3923
+                    "line": 4045
                 }
             },
             {
@@ -2509,7 +2509,20 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4163
+                    "line": 4285
+                }
+            },
+            {
+                "discovery_id": "cli.command.dbvc.agency.invitation-revoke",
+                "command": "dbvc agency invitation-revoke",
+                "namespace": "dbvc agency",
+                "class": "DBVC_WP_CLI_Agency",
+                "method": "invitation_revoke",
+                "summary": "Revoke an unused enrollment invitation (it expires immediately; a used one cannot be revoked — revoke the environment instead)",
+                "synopsis_tokens": [],
+                "source_ref": {
+                    "path": "commands/class-agency-cli.php",
+                    "line": 2470
                 }
             },
             {
@@ -2527,7 +2540,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4217
+                    "line": 4339
                 }
             },
             {
@@ -2539,13 +2552,16 @@
                 "summary": "Create a single-use enrollment invitation (the token is printed once)",
                 "synopsis_tokens": [
                     "[--agency=<id>]",
+                    "[--bundle-out=<file>]",
                     "[--environment=<id>]",
+                    "[--force]",
                     "[--label=<label>]",
+                    "[--policy=<file>]",
                     "[--ttl=<seconds>]"
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2348
+                    "line": 2415
                 }
             },
             {
@@ -2563,7 +2579,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2885
+                    "line": 3007
                 }
             },
             {
@@ -2578,7 +2594,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2787
+                    "line": 2909
                 }
             },
             {
@@ -2593,7 +2609,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2852
+                    "line": 2974
                 }
             },
             {
@@ -2610,7 +2626,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2828
+                    "line": 2950
                 }
             },
             {
@@ -2623,7 +2639,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4068
+                    "line": 4190
                 }
             },
             {
@@ -2642,7 +2658,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4049
+                    "line": 4171
                 }
             },
             {
@@ -2657,7 +2673,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4126
+                    "line": 4248
                 }
             },
             {
@@ -2673,7 +2689,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4107
+                    "line": 4229
                 }
             },
             {
@@ -2688,7 +2704,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4085
+                    "line": 4207
                 }
             },
             {
@@ -2703,7 +2719,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3043
+                    "line": 3165
                 }
             },
             {
@@ -2716,7 +2732,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3070
+                    "line": 3192
                 }
             },
             {
@@ -2733,7 +2749,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3093
+                    "line": 3215
                 }
             },
             {
@@ -2746,7 +2762,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4529
+                    "line": 4651
                 }
             },
             {
@@ -2766,7 +2782,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3605
+                    "line": 3727
                 }
             },
             {
@@ -2779,7 +2795,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3573
+                    "line": 3695
                 }
             },
             {
@@ -2798,7 +2814,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2467
+                    "line": 2589
                 }
             },
             {
@@ -2811,7 +2827,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4143
+                    "line": 4265
                 }
             },
             {
@@ -2828,7 +2844,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3501
+                    "line": 3623
                 }
             },
             {
@@ -2841,7 +2857,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3519
+                    "line": 3641
                 }
             },
             {
@@ -2860,7 +2876,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3548
+                    "line": 3670
                 }
             },
             {
@@ -2876,7 +2892,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3453
+                    "line": 3575
                 }
             },
             {
@@ -2889,7 +2905,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3474
+                    "line": 3596
                 }
             },
             {
@@ -2909,7 +2925,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2659
+                    "line": 2781
                 }
             },
             {
@@ -2922,7 +2938,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3894
+                    "line": 4016
                 }
             },
             {
@@ -2937,7 +2953,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3844
+                    "line": 3966
                 }
             },
             {
@@ -2950,7 +2966,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3986
+                    "line": 4108
                 }
             },
             {
@@ -2963,7 +2979,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4012
+                    "line": 4134
                 }
             },
             {
@@ -2978,7 +2994,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3960
+                    "line": 4082
                 }
             },
             {
@@ -2993,7 +3009,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3649
+                    "line": 3771
                 }
             },
             {
@@ -3006,7 +3022,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3691
+                    "line": 3813
                 }
             },
             {
@@ -3021,7 +3037,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3673
+                    "line": 3795
                 }
             },
             {
@@ -3036,7 +3052,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3712
+                    "line": 3834
                 }
             },
             {
@@ -3052,7 +3068,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3823
+                    "line": 3945
                 }
             },
             {
@@ -3065,7 +3081,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3730
+                    "line": 3852
                 }
             },
             {
@@ -3078,7 +3094,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3751
+                    "line": 3873
                 }
             },
             {
@@ -3091,7 +3107,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3769
+                    "line": 3891
                 }
             },
             {
@@ -3110,7 +3126,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3798
+                    "line": 3920
                 }
             },
             {
@@ -3125,7 +3141,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2601
+                    "line": 2723
                 }
             },
             {
@@ -3138,7 +3154,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3362
+                    "line": 3484
                 }
             },
             {
@@ -3151,7 +3167,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3375
+                    "line": 3497
                 }
             },
             {
@@ -3167,7 +3183,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 3193
+                    "line": 3315
                 }
             },
             {
@@ -3180,7 +3196,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2319
+                    "line": 2372
                 }
             },
             {
@@ -3195,7 +3211,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2490
+                    "line": 2612
                 }
             },
             {
@@ -3211,7 +3227,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2523
+                    "line": 2645
                 }
             },
             {
@@ -3229,7 +3245,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2584
+                    "line": 2706
                 }
             },
             {
@@ -3242,7 +3258,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4576
+                    "line": 4698
                 }
             },
             {
@@ -3257,7 +3273,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4554
+                    "line": 4676
                 }
             },
             {
@@ -3276,7 +3292,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4303
+                    "line": 4425
                 }
             },
             {
@@ -3289,7 +3305,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4325
+                    "line": 4447
                 }
             },
             {
@@ -3314,7 +3330,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4272
+                    "line": 4394
                 }
             },
             {
@@ -3327,7 +3343,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2805
+                    "line": 2927
                 }
             },
             {
@@ -3340,7 +3356,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 2540
+                    "line": 2662
                 }
             },
             {
@@ -3489,7 +3505,56 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-connected-cli.php",
-                    "line": 788
+                    "line": 888
+                }
+            },
+            {
+                "discovery_id": "cli.command.dbvc.connected.config-export",
+                "command": "dbvc connected config-export",
+                "namespace": "dbvc connected",
+                "class": "DBVC_WP_CLI_Connected",
+                "method": "config_export",
+                "summary": "Export this site's portable connector policy as a dbvc-connected-config/1 file",
+                "synopsis_tokens": [
+                    "[--force]",
+                    "[--include-apply-enabled]",
+                    "[--label=<label>]",
+                    "[--out=<path>]"
+                ],
+                "source_ref": {
+                    "path": "commands/class-connected-cli.php",
+                    "line": 970
+                }
+            },
+            {
+                "discovery_id": "cli.command.dbvc.connected.config-import",
+                "command": "dbvc connected config-import",
+                "namespace": "dbvc connected",
+                "class": "DBVC_WP_CLI_Connected",
+                "method": "config_import",
+                "summary": "Preview, then optionally apply, an environment configuration file (dbvc-connected-config/1)",
+                "synopsis_tokens": [
+                    "<file>",
+                    "[--checksum=<sha256>]",
+                    "[--format=<format>]",
+                    "[--yes]"
+                ],
+                "source_ref": {
+                    "path": "commands/class-connected-cli.php",
+                    "line": 1016
+                }
+            },
+            {
+                "discovery_id": "cli.command.dbvc.connected.config-show",
+                "command": "dbvc connected config-show",
+                "namespace": "dbvc connected",
+                "class": "DBVC_WP_CLI_Connected",
+                "method": "config_show",
+                "summary": "Show this site's portable Connected Environments configuration and enrollment summary (no secrets)",
+                "synopsis_tokens": [],
+                "source_ref": {
+                    "path": "commands/class-connected-cli.php",
+                    "line": 936
                 }
             },
             {
@@ -3504,7 +3569,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-connected-cli.php",
-                    "line": 941
+                    "line": 1180
                 }
             },
             {
@@ -3517,7 +3582,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-connected-cli.php",
-                    "line": 912
+                    "line": 1151
                 }
             },
             {
@@ -3534,7 +3599,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-connected-cli.php",
-                    "line": 964
+                    "line": 1203
                 }
             },
             {
@@ -3552,7 +3617,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-connected-cli.php",
-                    "line": 871
+                    "line": 1110
                 }
             },
             {
@@ -3569,7 +3634,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-connected-cli.php",
-                    "line": 675
+                    "line": 775
                 }
             },
             {
@@ -3587,7 +3652,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-connected-cli.php",
-                    "line": 701
+                    "line": 801
                 }
             },
             {
@@ -3604,7 +3669,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-connected-cli.php",
-                    "line": 733
+                    "line": 833
                 }
             },
             {
@@ -3622,7 +3687,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-connected-cli.php",
-                    "line": 1049
+                    "line": 1288
                 }
             },
             {
@@ -3640,7 +3705,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-connected-cli.php",
-                    "line": 842
+                    "line": 1081
                 }
             },
             {
@@ -3655,7 +3720,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-connected-cli.php",
-                    "line": 981
+                    "line": 1220
                 }
             },
             {
@@ -3673,7 +3738,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-connected-cli.php",
-                    "line": 1019
+                    "line": 1258
                 }
             },
             {
@@ -3689,7 +3754,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-connected-cli.php",
-                    "line": 1073
+                    "line": 1312
                 }
             },
             {
@@ -3704,7 +3769,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-connected-cli.php",
-                    "line": 888
+                    "line": 1127
                 }
             },
             {
@@ -3717,7 +3782,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-connected-cli.php",
-                    "line": 993
+                    "line": 1232
                 }
             },
             {
@@ -3730,7 +3795,7 @@
                 "synopsis_tokens": [],
                 "source_ref": {
                     "path": "commands/class-connected-cli.php",
-                    "line": 924
+                    "line": 1163
                 }
             },
             {
@@ -3745,7 +3810,7 @@
                 ],
                 "source_ref": {
                     "path": "commands/class-connected-cli.php",
-                    "line": 652
+                    "line": 752
                 }
             },
             {
@@ -4227,7 +4292,7 @@
                 "class": "DBVC_WP_CLI_Agency",
                 "source_ref": {
                     "path": "commands/class-agency-cli.php",
-                    "line": 4620
+                    "line": 4742
                 }
             },
             {
@@ -4263,7 +4328,7 @@
                 "class": "DBVC_WP_CLI_Connected",
                 "source_ref": {
                     "path": "commands/class-connected-cli.php",
-                    "line": 1117
+                    "line": 1356
                 }
             },
             {
@@ -6387,7 +6452,7 @@
                 "hook": "dbvc_connected_bricks_domains",
                 "source_ref": {
                     "path": "addons/connected-environments/src/Adapters/DomainRegistry.php",
-                    "line": 286
+                    "line": 293
                 }
             },
             {
@@ -6409,7 +6474,7 @@
                 "hook": "dbvc_connected_post_apply_domains",
                 "source_ref": {
                     "path": "addons/connected-environments/src/Adapters/DomainRegistry.php",
-                    "line": 318
+                    "line": 325
                 }
             },
             {
@@ -6431,7 +6496,7 @@
                 "hook": "dbvc_connected_post_domains",
                 "source_ref": {
                     "path": "addons/connected-environments/src/Adapters/DomainRegistry.php",
-                    "line": 174
+                    "line": 176
                 }
             },
             {
@@ -6508,7 +6573,7 @@
                 "hook": "dbvc_connected_service_post_type",
                 "source_ref": {
                     "path": "addons/connected-environments/src/Adapters/DomainRegistry.php",
-                    "line": 151
+                    "line": 153
                 }
             },
             {
@@ -13578,6 +13643,7 @@
             "tests/phpunit/ConnectedChangeReportModeTest.php",
             "tests/phpunit/ConnectedChangeReportNotifyTest.php",
             "tests/phpunit/ConnectedChangeReportTest.php",
+            "tests/phpunit/ConnectedConfigImportTest.php",
             "tests/phpunit/ConnectedDesignReviewAnnotationTest.php",
             "tests/phpunit/ConnectedDriftNotifyTest.php",
             "tests/phpunit/ConnectedEnvironmentReassignTest.php",
@@ -13613,6 +13679,7 @@
             "tests/phpunit/ConnectedRolloutTest.php",
             "tests/phpunit/ConnectedSchedulerRunnerTest.php",
             "tests/phpunit/ConnectedSegmentTest.php",
+            "tests/phpunit/ConnectedSetupFileTest.php",
             "tests/phpunit/ContentCollectorV2Phase1Test.php",
             "tests/phpunit/ContentCollectorV2Phase2Test.php",
             "tests/phpunit/ContentCollectorV2Phase3Test.php",

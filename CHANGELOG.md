@@ -1,6 +1,10 @@
 # CHANGELOG
 
 ## Unreleased
+
+## 2.6.1 — 2026-12-06
+- Connected Environments: onboard a site from one JSON file. `wp dbvc connected config-export` writes a site's connector policy, and `config-import <file>` previews it and writes only with `--yes` (`--checksum` binds the write to an earlier preview). Settings has an Import configuration card. On the hub, `wp dbvc agency invite --bundle-out=<file>` (Environments → Invite → Download setup file) puts a single-use invitation inside the file, and `invitation-revoke` expires an unused one. The file never carries a site's identity or keys. No schema change.
+- Connected Environments: `wp.bricks:pseudo_classes` is now a whole-blob singleton domain. Bricks stores the option as a flat list of strings, so 2.6.0 left the domain permanently incomplete and never exported it. No schema change.
 - Security: release archives carry only what the installed plugin reads. Tests, internal docs, agent settings, build sources and a stray log file used to ship in every release, where the web server could hand them out, and some of them named client sites. Nothing the plugin loads was removed.
 - Developer tooling: `composer release:check` archives `HEAD` and fails when an internal file ships, a runtime file is dropped, or a shipped file names a client.
 - Developer tooling: the content-migration corpus slots and the test that reads them are development-only, and tests and docs use invented names. The pinned target schema moved to `addons/content-migration/tests/corpus/target/`.

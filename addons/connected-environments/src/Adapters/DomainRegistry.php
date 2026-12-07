@@ -18,6 +18,8 @@ final class DomainRegistry
 
     // M9 slice 6a: additional self-contained / name-referenced Bricks collection
     // domains under the `wp.bricks:` namespace (no id reference-remap needed).
+    // `pseudo_classes` is declared here but rides the singleton shape (6b): Bricks
+    // keeps it as a flat list of strings, not keyed members.
     public const DOMAIN_BRICKS_COLOR_PALETTE = 'wp.bricks:color_palette';
     public const DOMAIN_BRICKS_PSEUDO_CLASSES = 'wp.bricks:pseudo_classes';
     public const DOMAIN_BRICKS_CLASS_CATEGORIES = 'wp.bricks:class_categories';
@@ -205,12 +207,17 @@ final class DomainRegistry
                 'volatile_top_level_keys' => [],
                 'label' => 'Bricks color palettes',
             ],
+            // Bricks stores `bricks_global_pseudo_classes` as a flat ordered list of
+            // strings (`[":hover", ":before", …]`, deleted when emptied so the theme's
+            // default list applies) — there are no keyed members, so the option is a
+            // whole-blob singleton like breakpoints/theme styles, not a collection.
+            // Until 2.6.1 it was declared `key_field => id`, which made every entry
+            // `member_without_stable_key` and left the domain permanently incomplete.
             'pseudo_classes' => [
                 'domain' => self::DOMAIN_BRICKS_PSEUDO_CLASSES,
                 'profile' => 'bricks-pseudo-classes-v1',
                 'option' => 'bricks_global_pseudo_classes',
-                'key_field' => 'id',
-                'name_field' => 'name',
+                'shape' => 'singleton',
                 'volatile_top_level_keys' => [],
                 'label' => 'Bricks pseudo-classes',
             ],

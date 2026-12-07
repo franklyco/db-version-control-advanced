@@ -131,6 +131,32 @@ if (! class_exists('DBVC_Connected_Admin_Page')) {
 			if (! self::is_available()) {
 				return;
 			}
+			// Environment configuration import/export (connector role). Like every other
+			// connected route it exists only while the connector gate is ready: a plain
+			// installation with both modules off registers nothing. A fully disabled site
+			// imports with `wp dbvc connected config-import` instead.
+			if (self::config_available()) {
+				register_rest_route(self::REST_NAMESPACE, '/connected-admin/config', [
+					'methods' => WP_REST_Server::READABLE,
+					'callback' => [self::class, 'config_inventory'],
+					'permission_callback' => [self::class, 'permission'],
+				]);
+				register_rest_route(self::REST_NAMESPACE, '/connected-admin/config/export', [
+					'methods' => WP_REST_Server::READABLE,
+					'callback' => [self::class, 'config_export'],
+					'permission_callback' => [self::class, 'permission'],
+				]);
+				register_rest_route(self::REST_NAMESPACE, '/connected-admin/config/preview', [
+					'methods' => WP_REST_Server::CREATABLE,
+					'callback' => [self::class, 'config_preview'],
+					'permission_callback' => [self::class, 'permission'],
+				]);
+				register_rest_route(self::REST_NAMESPACE, '/connected-admin/config/apply', [
+					'methods' => WP_REST_Server::CREATABLE,
+					'callback' => [self::class, 'config_apply'],
+					'permission_callback' => [self::class, 'permission'],
+				]);
+			}
 			register_rest_route(self::REST_NAMESPACE, '/connected-admin/overview', [
 				'methods' => WP_REST_Server::READABLE,
 				'callback' => [self::class, 'overview'],
@@ -285,6 +311,84 @@ if (! class_exists('DBVC_Connected_Admin_Page')) {
 			$assignments = is_wp_error($assignments) ? ['publishers' => [], 'approvers' => []] : (array) $assignments;
 
 			return self::respond(array_merge(['changed' => $result, 'hub_ready' => true, 'roles' => ['publisher', 'approver']], $assignments));
+		}
+
+		/**
+		 * Whether the environment configuration routes exist: the connector gate is ready.
+		 *
+		 * @return bool
+		 */
+		public static function config_available() {
+			return self::connector_ready() && class_exists('\\Dbvc\\Connected\\Config\\ConfigImportService');
+		}
+
+		/**
+		 * @param WP_REST_Request $request
+		 * @return WP_REST_Response|WP_Error
+		 */
+		public static function config_inventory(WP_REST_Request $request) {
+			unset($request);
+
+			return self::respond((new \Dbvc\Connected\Config\ConfigImportService())->inventory());
+		}
+
+		/**
+		 * @param WP_REST_Request $request include_apply_enabled, label
+		 * @return WP_REST_Response|WP_Error
+		 */
+		public static function config_export(WP_REST_Request $request) {
+			$export = (new \Dbvc\Connected\Config\ConfigImportService())->export([
+				'include_apply_enabled' => rest_sanitize_boolean($request->get_param('include_apply_enabled')),
+				'label' => (string) $request->get_param('label'),
+			]);
+
+			return self::respond(['json' => $export['json'], 'filename' => $export['filename']]);
+		}
+
+		/**
+		 * Body: { bundle: <file text> }. Reads only; never writes.
+		 *
+		 * @param WP_REST_Request $request
+		 * @return WP_REST_Response|WP_Error
+		 */
+		public static function config_preview(WP_REST_Request $request) {
+			$bundle = self::config_body($request);
+			if (is_wp_error($bundle)) {
+				return self::respond($bundle);
+			}
+
+			return self::respond((new \Dbvc\Connected\Config\ConfigImportService())->preview($bundle['bundle']));
+		}
+
+		/**
+		 * Body: { bundle: <file text>, checksum: <sha256 from the preview> }.
+		 *
+		 * @param WP_REST_Request $request
+		 * @return WP_REST_Response|WP_Error
+		 */
+		public static function config_apply(WP_REST_Request $request) {
+			$bundle = self::config_body($request);
+			if (is_wp_error($bundle)) {
+				return self::respond($bundle);
+			}
+
+			return self::respond((new \Dbvc\Connected\Config\ConfigImportService())->apply($bundle['bundle'], $bundle['checksum']));
+		}
+
+		/**
+		 * @param WP_REST_Request $request
+		 * @return array{bundle: string, checksum: string}|WP_Error
+		 */
+		private static function config_body(WP_REST_Request $request) {
+			$body = $request->get_json_params();
+			if (! is_array($body) || ! isset($body['bundle']) || ! is_string($body['bundle'])) {
+				return new WP_Error('dbvc_connected_config_body', __('Send the configuration file text as "bundle".', 'dbvc'), ['status' => 400]);
+			}
+			if (strlen($body['bundle']) > \Dbvc\ConnectedProtocol\EnvironmentConfigBundle::MAX_BYTES + 3) {
+				return new WP_Error('dbvc_connected_config_too_large', sprintf(__('The file is larger than the %d byte limit, so nothing was read.', 'dbvc'), \Dbvc\ConnectedProtocol\EnvironmentConfigBundle::MAX_BYTES), ['status' => 413]);
+			}
+
+			return ['bundle' => $body['bundle'], 'checksum' => isset($body['checksum']) && is_string($body['checksum']) ? $body['checksum'] : ''];
 		}
 
 		/**
