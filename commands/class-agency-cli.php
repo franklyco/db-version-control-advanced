@@ -69,6 +69,59 @@ if (! class_exists('DBVC_Agency_CLI_Inspector')) {
 		}
 
 		/**
+		 * Mint a single-use invitation and wrap it in a dbvc-connected-config/1 setup file
+		 * (hub URL + invitation + connector policy). The returned json holds the token once.
+		 *
+		 * @param array $assoc_args client, agency, label, environment, ttl, policy (raw policy file text) or policy_file (path)
+		 * @return array|WP_Error
+		 */
+		public static function setup_file(array $assoc_args) {
+			$ready = self::require_ready();
+			if (is_wp_error($ready)) {
+				return $ready;
+			}
+			$policy = isset($assoc_args['policy']) && is_string($assoc_args['policy']) ? $assoc_args['policy'] : '';
+			$policy_file = (string) ($assoc_args['policy_file'] ?? '');
+			if ($policy_file !== '' && ! (defined('WP_CLI') && WP_CLI)) {
+				// A server path is a CLI-only input: the REST route shares this inspector.
+				return new WP_Error('dbvc_agency_setup_policy_path', 'Send the policy file contents as "policy"; a server path is accepted only from WP-CLI.', ['status' => 400]);
+			}
+			if ($policy_file !== '') {
+				if (! is_file($policy_file) || ! is_readable($policy_file)) {
+					return new WP_Error('dbvc_agency_file_missing', 'Policy file not found or unreadable: ' . $policy_file);
+				}
+				$size = filesize($policy_file);
+				if ($size === false || $size > \Dbvc\ConnectedProtocol\EnvironmentConfigBundle::MAX_BYTES) {
+					return new WP_Error('dbvc_agency_setup_policy_too_large', 'The policy file is larger than the configuration file limit.');
+				}
+				$policy = (string) file_get_contents($policy_file);
+			}
+
+			return (new \Dbvc\AgencyControl\Enrollment\SetupFileService())->create([
+				'agency_id' => (string) ($assoc_args['agency'] ?? 'studio'),
+				'client_id' => (string) ($assoc_args['client'] ?? ''),
+				'environment_label' => (string) ($assoc_args['label'] ?? ''),
+				'environment_id' => (string) ($assoc_args['environment'] ?? ''),
+				'ttl_seconds' => (int) ($assoc_args['ttl'] ?? \Dbvc\AgencyControl\Enrollment\SetupFileService::DEFAULT_TTL_SECONDS),
+			], $policy);
+		}
+
+		/**
+		 * Revoke an unused invitation (expires it now).
+		 *
+		 * @param array $assoc_args invitation
+		 * @return array|WP_Error
+		 */
+		public static function invitation_revoke(array $assoc_args) {
+			$ready = self::require_ready();
+			if (is_wp_error($ready)) {
+				return $ready;
+			}
+
+			return (new \Dbvc\AgencyControl\Enrollment\EnrollmentService())->revoke_invitation((int) ($assoc_args['invitation'] ?? 0));
+		}
+
+		/**
 		 * @param array $assoc_args
 		 * @return array|WP_Error
 		 */
@@ -2339,7 +2392,21 @@ if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI_Command') && ! class_exi
 		 * : Fix the environment identifier; otherwise the connector proposes one.
 		 *
 		 * [--ttl=<seconds>]
-		 * : Invitation lifetime. Default: 3600; maximum: 604800.
+		 * : Invitation lifetime. Default: 3600 (86400 with --bundle-out); maximum: 604800.
+		 *
+		 * [--bundle-out=<file>]
+		 * : Instead of printing the token, write a dbvc-connected-config/1 setup file (hub URL + this invitation + connector policy) for one new site to import with `wp dbvc connected config-import`. Refuses to overwrite without --force.
+		 *
+		 * [--policy=<file>]
+		 * : With --bundle-out: a policy file from `wp dbvc connected config-export` on a configured client site; its connector section is carried. Validated before the invitation is created.
+		 *
+		 * [--force]
+		 * : With --bundle-out: overwrite an existing file.
+		 *
+		 * ## EXAMPLES
+		 *
+		 * wp dbvc agency invite --client=client-a --label="Client A production"
+		 * wp dbvc agency invite --client=client-a --label="Client A production" --bundle-out=client-a-setup.json --policy=fleet-policy.json
 		 *
 		 * @param array $args
 		 * @param array $assoc_args
@@ -2347,7 +2414,62 @@ if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI_Command') && ! class_exi
 		 */
 		public function invite($args, $assoc_args) {
 			unset($args);
-			$this->emit_json(DBVC_Agency_CLI_Inspector::invite($assoc_args));
+			$out = (string) ($assoc_args['bundle-out'] ?? '');
+			if ($out === '') {
+				$this->emit_json(DBVC_Agency_CLI_Inspector::invite($assoc_args));
+				return;
+			}
+			if (file_exists($out) && empty($assoc_args['force'])) {
+				WP_CLI::error('Refusing to overwrite ' . $out . ' (pass --force).');
+			}
+			if (isset($assoc_args['policy'])) {
+				$assoc_args['policy_file'] = (string) $assoc_args['policy'];
+				unset($assoc_args['policy']);
+			}
+			$result = DBVC_Agency_CLI_Inspector::setup_file($assoc_args);
+			if (is_wp_error($result)) {
+				foreach ((array) ($result->get_error_data()['errors'] ?? []) as $line) {
+					WP_CLI::warning((string) $line);
+				}
+				WP_CLI::error($result->get_error_message());
+			}
+			if (file_put_contents($out, (string) $result['json']) === false) {
+				$revoked = DBVC_Agency_CLI_Inspector::invitation_revoke(['invitation' => $result['invitation_id']]);
+				WP_CLI::error('Could not write ' . $out . '; invitation #' . (int) $result['invitation_id'] . ' was ' . (is_wp_error($revoked) ? 'NOT revoked: ' . $revoked->get_error_message() : 'revoked') . '.');
+			}
+			@chmod($out, 0600); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- best effort: the file holds a single-use credential.
+			WP_CLI::success(sprintf(
+				'Wrote %s for client %s (invitation #%d, sha256 %s, expires %s UTC). It holds a single-use enrollment invitation: keep it private, and revoke it with `wp dbvc agency invitation-revoke --invitation=%d` if it is not used.',
+				$out,
+				(string) $result['client_id'],
+				(int) $result['invitation_id'],
+				(string) $result['invitation_digest'],
+				(string) $result['expires_at'],
+				(int) $result['invitation_id']
+			));
+		}
+
+		/**
+		 * Revoke an unused enrollment invitation (it expires immediately; a used one cannot be revoked — revoke the environment instead).
+		 *
+		 * ## OPTIONS
+		 *
+		 * --invitation=<id>
+		 * : Invitation id (from `wp dbvc agency invitations`).
+		 *
+		 * ## EXAMPLES
+		 *
+		 * wp dbvc agency invitation-revoke --invitation=42
+		 *
+		 * @subcommand invitation-revoke
+		 *
+		 * @param array $args
+		 * @param array $assoc_args
+		 * @return void
+		 */
+		public function invitation_revoke($args, $assoc_args) {
+			unset($args);
+			$this->emit_json(DBVC_Agency_CLI_Inspector::invitation_revoke($assoc_args));
 		}
 
 		/**

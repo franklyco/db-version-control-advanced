@@ -62,6 +62,46 @@ final class InvitationStore
     }
 
     /**
+     * @param int $invitation_id
+     * @return array<string, mixed>|null Row without the token hash.
+     */
+    public function find($invitation_id)
+    {
+        global $wpdb;
+
+        $table = Schema::table('invitations');
+        $row = $wpdb->get_row($wpdb->prepare(
+            "SELECT invitation_id, agency_id, client_id, environment_label, environment_id, expires_at, consumed_at, consumed_environment_id, created_by, created_at FROM {$table} WHERE invitation_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            (int) $invitation_id
+        ), ARRAY_A);
+
+        return is_array($row) ? $row : null;
+    }
+
+    /**
+     * Revoke an unconsumed invitation by expiring it now (no schema change: the
+     * exchange already refuses an expired invitation with 410).
+     *
+     * @param int $invitation_id
+     * @return bool True when an open invitation was expired by this call.
+     */
+    public function expire_now($invitation_id)
+    {
+        global $wpdb;
+
+        $table = Schema::table('invitations');
+        $now = gmdate('Y-m-d H:i:s');
+        $updated = $wpdb->query($wpdb->prepare(
+            "UPDATE {$table} SET expires_at = %s WHERE invitation_id = %d AND consumed_at IS NULL AND expires_at > %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            gmdate('Y-m-d H:i:s', time() - 1),
+            (int) $invitation_id,
+            $now
+        ));
+
+        return $updated === 1;
+    }
+
+    /**
      * Atomic single-use consumption.
      *
      * @param int    $invitation_id

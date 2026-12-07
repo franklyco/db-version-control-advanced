@@ -80,6 +80,7 @@ const TONES = {
 		'preparing',
 		'changed',
 		'updated',
+		'new',
 	],
 	neutral: [
 		'converged',
@@ -108,6 +109,9 @@ const TONES = {
 		'expired',
 		'still_differs',
 		'changed_again',
+		'cleared',
+		'other_hub',
+		'no_invitation',
 	],
 	negative: [
 		'conflict',
@@ -119,6 +123,9 @@ const TONES = {
 		'unresolved',
 		'cancelled',
 		'emergency_disabled',
+		'blocked_other_hub',
+		'blocked_expired',
+		'blocked_disabled',
 	],
 	uncertain: [
 		'unknown',
@@ -208,6 +215,24 @@ function errorMessage( error ) {
 			: error.message;
 	}
 	return String( error );
+}
+
+/**
+ * Save a JSON string as a file through a temporary object URL (nothing is sent anywhere).
+ *
+ * @param {string} json     File contents.
+ * @param {string} filename Suggested name.
+ */
+function downloadJson( json, filename ) {
+	const blob = new window.Blob( [ json ], { type: 'application/json' } );
+	const url = window.URL.createObjectURL( blob );
+	const link = document.createElement( 'a' );
+	link.href = url;
+	link.download = filename;
+	document.body.appendChild( link );
+	link.click();
+	link.remove();
+	window.URL.revokeObjectURL( url );
 }
 
 function schedulerText( scheduler ) {
@@ -343,6 +368,9 @@ function Environments( { hub, notify, onChanged, onCompare } ) {
 	} );
 	const [ issued, setIssued ] = useState( null );
 	const [ copied, setCopied ] = useState( false );
+	const [ policy, setPolicy ] = useState( { name: '', text: '' } );
+	const [ confirmRevokeInv, setConfirmRevokeInv ] = useState( 0 );
+	const policyInput = useRef( null );
 	const freshness = Number( hub?.freshness_seconds || 86400 );
 
 	const load = useCallback( async () => {
@@ -479,6 +507,105 @@ function Environments( { hub, notify, onChanged, onCompare } ) {
 	};
 
 	const closeIssued = useCallback( () => setIssued( null ), [] );
+
+	const pickPolicy = ( event ) => {
+		const file = event.target.files && event.target.files[ 0 ];
+		setPolicy( { name: '', text: '' } );
+		if ( ! file ) {
+			return;
+		}
+		if ( file.size > 65536 ) {
+			notify(
+				'error',
+				__(
+					'The policy file is larger than the 65536 byte limit.',
+					'dbvc'
+				)
+			);
+			event.target.value = '';
+			return;
+		}
+		const reader = new window.FileReader();
+		reader.onload = () =>
+			setPolicy( {
+				name: file.name,
+				text: String( reader.result || '' ),
+			} );
+		reader.readAsText( file );
+	};
+
+	const downloadSetupFile = async () => {
+		if ( busy === 'setup' || ! invite.client.trim() ) {
+			return;
+		}
+		setBusy( 'setup' );
+		try {
+			const result = await apiFetch( {
+				path: 'agency/setup-file',
+				method: 'POST',
+				data: {
+					client: invite.client.trim(),
+					label: invite.label.trim(),
+					environment: invite.environment.trim(),
+					ttl: Number( invite.ttl ) || 86400,
+					policy: policy.text,
+				},
+			} );
+			downloadJson( result.json, result.filename );
+			notify(
+				'success',
+				sprintf(
+					/* translators: 1: invitation id, 2: client id, 3: expiry time */
+					__(
+						'Setup file downloaded (invitation #%1$d for %2$s, expires %3$s). It holds a single-use invitation: send it privately and revoke it below if it is not used.',
+						'dbvc'
+					),
+					result.invitation_id,
+					result.client_id,
+					absoluteTime( result.expires_at )
+				)
+			);
+			setInvite( { ...invite, label: '', environment: '' } );
+			await load();
+		} catch ( err ) {
+			const details = ( err?.data?.errors || [] ).join( ' ' );
+			notify(
+				'error',
+				details
+					? `${ errorMessage( err ) } ${ details }`
+					: errorMessage( err )
+			);
+		}
+		setBusy( '' );
+	};
+
+	const revokeInvitation = async ( id ) => {
+		if ( confirmRevokeInv !== id ) {
+			setConfirmRevokeInv( id );
+			return;
+		}
+		setConfirmRevokeInv( 0 );
+		setBusy( `inv:${ id }` );
+		try {
+			await apiFetch( {
+				path: 'agency/invitation-revoke',
+				method: 'POST',
+				data: { invitation: id },
+			} );
+			notify(
+				'success',
+				sprintf(
+					/* translators: %d: invitation id */
+					__( 'Invitation #%d revoked.', 'dbvc' ),
+					id
+				)
+			);
+			await load();
+		} catch ( err ) {
+			notify( 'error', errorMessage( err ) );
+		}
+		setBusy( '' );
+	};
 
 	const copyCommand = async () => {
 		const command = `wp dbvc connected enroll --hub=${ issued.hub_url } --token=${ issued.token }`;
@@ -976,13 +1103,59 @@ function Environments( { hub, notify, onChanged, onCompare } ) {
 								}
 							/>
 						</div>
-						<button
-							type="submit"
-							className="btn btn--primary"
-							aria-busy={ busy === 'invite' }
-						>
-							{ __( 'Create invitation', 'dbvc' ) }
-						</button>
+						<div className="dbvc-ce-field">
+							<label htmlFor="dbvc-ce-inv-policy">
+								{ __( 'Connector policy (optional)', 'dbvc' ) }
+							</label>
+							<input
+								id="dbvc-ce-inv-policy"
+								ref={ policyInput }
+								type="file"
+								accept="application/json,.json"
+								onChange={ pickPolicy }
+							/>
+							<p className="description">
+								{ policy.name
+									? sprintf(
+											/* translators: %s: file name */
+											__(
+												'%s will be carried in the setup file.',
+												'dbvc'
+											),
+											policy.name
+									  )
+									: __(
+											'For “Download setup file”: a configuration exported from a configured client site (Settings → Download configuration). Without one the file only turns the connector on.',
+											'dbvc'
+									  ) }
+							</p>
+						</div>
+						<p className="dbvc-ce__actions">
+							<button
+								type="submit"
+								className="btn btn--primary"
+								aria-busy={ busy === 'invite' }
+							>
+								{ __( 'Create invitation', 'dbvc' ) }
+							</button>
+							<button
+								type="button"
+								className="btn btn--ghost"
+								aria-busy={ busy === 'setup' }
+								disabled={ !! busy || ! invite.client.trim() }
+								onClick={ downloadSetupFile }
+							>
+								{ busy === 'setup'
+									? __( 'Preparing…', 'dbvc' )
+									: __( 'Download setup file', 'dbvc' ) }
+							</button>
+						</p>
+						<p className="description">
+							{ __(
+								'A setup file carries this hub’s URL, the new invitation and the connector policy for one new site, which imports it under Settings → Import configuration. It never carries another site’s identity.',
+								'dbvc'
+							) }
+						</p>
 					</form>
 				</div>
 				<div className="dbvc-tools-panel" style={ { marginTop: 12 } }>
@@ -1004,6 +1177,11 @@ function Environments( { hub, notify, onChanged, onCompare } ) {
 									<th>{ __( 'Client', 'dbvc' ) }</th>
 									<th>{ __( 'State', 'dbvc' ) }</th>
 									<th>{ __( 'Expires', 'dbvc' ) }</th>
+									<th>
+										<span className="screen-reader-text">
+											{ __( 'Actions', 'dbvc' ) }
+										</span>
+									</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -1046,6 +1224,31 @@ function Environments( { hub, notify, onChanged, onCompare } ) {
 												: absoluteTime(
 														inv.expires_at
 												  ) }
+										</td>
+										<td className="dbvc-ce-actions">
+											{ inv.state === 'open' && (
+												<button
+													type="button"
+													className="btn btn--ghost btn--small"
+													disabled={ !! busy }
+													onClick={ () =>
+														revokeInvitation(
+															inv.invitation_id
+														)
+													}
+												>
+													{ confirmRevokeInv ===
+													inv.invitation_id
+														? __(
+																'Confirm revoke',
+																'dbvc'
+														  )
+														: __(
+																'Revoke',
+																'dbvc'
+														  ) }
+												</button>
+											) }
 										</td>
 									</tr>
 								) ) }
@@ -6648,6 +6851,609 @@ function Settings( { overview, onSaved, notify } ) {
 	);
 }
 
+/* ---------- Environment configuration import / export ---------- */
+
+const CONFIG_ROW_STATES = {
+	new: __( 'new', 'dbvc' ),
+	changed: __( 'changes', 'dbvc' ),
+	cleared: __( 'clears', 'dbvc' ),
+	unchanged: __( 'unchanged', 'dbvc' ),
+	no_invitation: __( 'no invitation', 'dbvc' ),
+	other_hub: __( 'other hub', 'dbvc' ),
+	blocked_other_hub: __( 'blocked', 'dbvc' ),
+	blocked_expired: __( 'expired', 'dbvc' ),
+	blocked_disabled: __( 'blocked', 'dbvc' ),
+};
+
+function configValue( value ) {
+	if ( value === true ) {
+		return __( 'on', 'dbvc' );
+	}
+	if ( value === false ) {
+		return __( 'off', 'dbvc' );
+	}
+	if ( Array.isArray( value ) ) {
+		return value.length ? value.join( ', ' ) : __( '(none)', 'dbvc' );
+	}
+	if ( value && typeof value === 'object' ) {
+		const keys = Object.keys( value );
+		return keys.length
+			? sprintf(
+					/* translators: %s: comma-separated post-type slugs */
+					__( 'policy for %s', 'dbvc' ),
+					keys.join( ', ' )
+			  )
+			: __( '(none)', 'dbvc' );
+	}
+	return String( value ?? '' );
+}
+
+/**
+ * Import a `dbvc-connected-config/1` file (preview → apply bound to the
+ * previewed checksum), export this site's policy, and show what the site is
+ * configured with now. The invitation token is never displayed: the server
+ * returns only its digest, and the file text stays in memory until applied.
+ *
+ * @param {Object}   props
+ * @param {Function} props.notify    Toast callback.
+ * @param {Function} props.onApplied Reload the overview after an apply.
+ */
+function ConfigImport( { notify, onApplied } ) {
+	const [ inventory, setInventory ] = useState( null );
+	const [ fileText, setFileText ] = useState( '' );
+	const [ fileName, setFileName ] = useState( '' );
+	const [ preview, setPreview ] = useState( null );
+	const [ problems, setProblems ] = useState( [] );
+	const [ result, setResult ] = useState( null );
+	const [ busy, setBusy ] = useState( '' );
+	const [ includeGate, setIncludeGate ] = useState( false );
+	const [ confirmGate, setConfirmGate ] = useState( false );
+	const fileInput = useRef( null );
+
+	const loadInventory = useCallback( async () => {
+		try {
+			setInventory(
+				await apiFetch( { path: 'connected-admin/config' } )
+			);
+		} catch ( error ) {
+			notify( 'error', errorMessage( error ) );
+		}
+	}, [ notify ] );
+
+	useEffect( () => {
+		loadInventory();
+	}, [] ); // eslint-disable-line react-hooks/exhaustive-deps
+
+	const reset = () => {
+		setFileText( '' );
+		setFileName( '' );
+		setPreview( null );
+		setProblems( [] );
+		setConfirmGate( false );
+		if ( fileInput.current ) {
+			fileInput.current.value = '';
+		}
+	};
+
+	const runPreview = async ( text ) => {
+		setBusy( 'preview' );
+		setPreview( null );
+		setProblems( [] );
+		setResult( null );
+		try {
+			setPreview(
+				await apiFetch( {
+					path: 'connected-admin/config/preview',
+					method: 'POST',
+					data: { bundle: text },
+				} )
+			);
+		} catch ( error ) {
+			setProblems(
+				( error?.data?.errors || [] ).length
+					? error.data.errors
+					: [ errorMessage( error ) ]
+			);
+		}
+		setBusy( '' );
+	};
+
+	const pick = ( event ) => {
+		const file = event.target.files && event.target.files[ 0 ];
+		reset();
+		setResult( null );
+		if ( ! file ) {
+			return;
+		}
+		const max = inventory?.limits?.max_bytes || 65536;
+		if ( file.size > max ) {
+			setProblems( [
+				sprintf(
+					/* translators: %d: byte limit */
+					__(
+						'The file is larger than the %d byte limit, so nothing was read.',
+						'dbvc'
+					),
+					max
+				),
+			] );
+			return;
+		}
+		const reader = new window.FileReader();
+		reader.onload = () => {
+			const text = String( reader.result || '' );
+			setFileText( text );
+			setFileName( file.name );
+			runPreview( text );
+		};
+		reader.onerror = () =>
+			setProblems( [ __( 'The file could not be read.', 'dbvc' ) ] );
+		reader.readAsText( file );
+	};
+
+	const turnsGateOn = ( preview?.rows || [] ).some(
+		( row ) => row.safety_gate && row.state !== 'unchanged'
+	);
+	const changes = ( preview?.rows || [] ).filter(
+		( row ) => row.state !== 'unchanged'
+	).length;
+	const willEnroll = preview?.enrollment?.state === 'will_enroll';
+	let applyLabel = __( 'Apply', 'dbvc' );
+	if ( busy === 'apply' ) {
+		applyLabel = __( 'Applying…', 'dbvc' );
+	} else if ( confirmGate ) {
+		applyLabel = __( 'Confirm and apply', 'dbvc' );
+	} else if ( willEnroll ) {
+		applyLabel = __( 'Apply and enroll', 'dbvc' );
+	}
+
+	const apply = async () => {
+		if ( turnsGateOn && ! confirmGate ) {
+			setConfirmGate( true );
+			return;
+		}
+		setBusy( 'apply' );
+		try {
+			const applied = await apiFetch( {
+				path: 'connected-admin/config/apply',
+				method: 'POST',
+				data: { bundle: fileText, checksum: preview.checksum },
+			} );
+			setResult( applied );
+			setInventory( applied.inventory || inventory );
+			const enrollment = applied.enrollment || {};
+			if ( enrollment.attempted && ! enrollment.ok ) {
+				notify(
+					'error',
+					sprintf(
+						/* translators: 1: number of settings changed, 2: error message */
+						__(
+							'Configuration applied (%1$d change(s)), but enrollment failed: %2$s',
+							'dbvc'
+						),
+						applied.changed,
+						enrollment.error || enrollment.error_code || ''
+					)
+				);
+			} else {
+				notify(
+					'success',
+					enrollment.attempted
+						? sprintf(
+								/* translators: 1: number of settings changed, 2: environment id */
+								__(
+									'Configuration applied (%1$d change(s)); enrolled as %2$s.',
+									'dbvc'
+								),
+								applied.changed,
+								enrollment.environment_id
+						  )
+						: sprintf(
+								/* translators: %d: number of settings changed */
+								__(
+									'Configuration applied (%d change(s)).',
+									'dbvc'
+								),
+								applied.changed
+						  )
+				);
+			}
+			( applied.errors || [] ).forEach( ( message ) =>
+				notify( 'warning', message )
+			);
+			reset();
+			onApplied();
+		} catch ( error ) {
+			setProblems(
+				( error?.data?.blocking || [] ).length
+					? error.data.blocking
+					: [ errorMessage( error ) ]
+			);
+			setConfirmGate( false );
+		}
+		setBusy( '' );
+	};
+
+	const download = async () => {
+		setBusy( 'export' );
+		try {
+			const exported = await apiFetch( {
+				path:
+					'connected-admin/config/export' +
+					( includeGate ? '?include_apply_enabled=1' : '' ),
+			} );
+			downloadJson(
+				exported.json,
+				exported.filename || 'dbvc-connected-config.json'
+			);
+			notify( 'success', __( 'Configuration file downloaded.', 'dbvc' ) );
+		} catch ( error ) {
+			notify( 'error', errorMessage( error ) );
+		}
+		setBusy( '' );
+	};
+
+	const policy = inventory?.connector || {};
+	const enrollment = inventory?.enrollment || {};
+	const POLICY_LABELS = [
+		[ 'enabled', __( 'Connector enabled', 'dbvc' ) ],
+		[ 'apply_enabled', __( 'Apply gate', 'dbvc' ) ],
+		[ 'post_domains', __( 'Observed post types', 'dbvc' ) ],
+		[ 'post_apply_domains', __( 'Post types releases may apply', 'dbvc' ) ],
+		[ 'bricks_domains', __( 'Opt-in Bricks domains', 'dbvc' ) ],
+		[ 'post_type_meta', __( 'Per-type meta & term policy', 'dbvc' ) ],
+		[ 'receipt_values', __( 'Before/after values in receipts', 'dbvc' ) ],
+	];
+
+	return (
+		<div
+			className="dbvc-ce-grid dbvc-ce-config"
+			style={ { marginTop: 16 } }
+		>
+			<div className="dbvc-tools-panel">
+				<div className="dbvc-ce-panel__head">
+					<h2>{ __( 'Import configuration', 'dbvc' ) }</h2>
+				</div>
+				<p className="description" style={ { marginTop: 0 } }>
+					{ __(
+						'Set this site up from one dbvc-connected-config/1 file: the hub URL, a single-use invitation and the agency connector policy. Nothing is written until you review the preview and apply it. The file never carries another site’s identity or credential.',
+						'dbvc'
+					) }
+				</p>
+				<div className="dbvc-ce-field">
+					<label htmlFor="dbvc-ce-config-file">
+						{ __( 'Configuration file (.json)', 'dbvc' ) }
+					</label>
+					<input
+						id="dbvc-ce-config-file"
+						ref={ fileInput }
+						type="file"
+						accept="application/json,.json"
+						disabled={ !! busy }
+						onChange={ pick }
+					/>
+				</div>
+				{ busy === 'preview' && (
+					<p className="description">
+						{ __( 'Checking the file…', 'dbvc' ) }
+					</p>
+				) }
+				{ problems.length > 0 && (
+					<div
+						className="dbvc-inline-notice dbvc-inline-notice--error"
+						role="alert"
+					>
+						<p>
+							<strong>
+								{ __( 'Nothing was imported.', 'dbvc' ) }
+							</strong>
+						</p>
+						<ul className="dbvc-ce-config__problems">
+							{ problems.map( ( line, index ) => (
+								<li key={ index }>{ line }</li>
+							) ) }
+						</ul>
+					</div>
+				) }
+				{ preview && (
+					<>
+						<dl
+							className="dbvc-ce-kv"
+							style={ { marginBottom: 8 } }
+						>
+							<dt>{ __( 'File', 'dbvc' ) }</dt>
+							<dd>
+								{ fileName }{ ' ' }
+								<span className="subtle">
+									{ sprintf(
+										/* translators: 1: byte count, 2: short checksum */
+										__(
+											'%1$d bytes · sha256 %2$s',
+											'dbvc'
+										),
+										preview.bytes,
+										preview.checksum_digest
+									) }
+								</span>
+							</dd>
+							{ preview.label && (
+								<>
+									<dt>{ __( 'Label', 'dbvc' ) }</dt>
+									<dd>{ preview.label }</dd>
+								</>
+							) }
+							<dt>{ __( 'Generated', 'dbvc' ) }</dt>
+							<dd>
+								{ preview.generated_at }
+								{ preview.generated_by
+									? ` · ${ preview.generated_by }`
+									: '' }
+							</dd>
+						</dl>
+						{ ( preview.warnings || [] ).map( ( warning ) => (
+							<div
+								key={ warning.code }
+								className="dbvc-inline-notice dbvc-inline-notice--warning"
+							>
+								<p>{ warning.message }</p>
+							</div>
+						) ) }
+						<table className="widefat striped dbvc-ce-config__table">
+							<thead>
+								<tr>
+									<th scope="col">
+										{ __( 'Setting', 'dbvc' ) }
+									</th>
+									<th scope="col">
+										{ __( 'Result', 'dbvc' ) }
+									</th>
+									<th scope="col">{ __( 'Now', 'dbvc' ) }</th>
+									<th scope="col">
+										{ __( 'In the file', 'dbvc' ) }
+									</th>
+								</tr>
+							</thead>
+							<tbody>
+								{ preview.rows.map( ( row ) => (
+									<tr key={ row.key }>
+										<td>
+											{ row.label }
+											{ row.safety_gate && (
+												<>
+													{ ' ' }
+													<Badge state="held">
+														{ __(
+															'safety gate',
+															'dbvc'
+														) }
+													</Badge>
+												</>
+											) }
+											{ row.note && (
+												<span className="description">
+													{ row.note }
+												</span>
+											) }
+										</td>
+										<td>
+											<Badge state={ row.state }>
+												{ row.enrollment_state ===
+												'will_enroll'
+													? __(
+															'will enroll',
+															'dbvc'
+													  )
+													: CONFIG_ROW_STATES[
+															row.state
+													  ] || row.state }
+											</Badge>
+										</td>
+										<td className="dbvc-ce-config__value">
+											{ row.current }
+										</td>
+										<td className="dbvc-ce-config__value">
+											{ row.incoming }
+											{ ( row.added || [] ).length >
+												0 && (
+												<span className="description">
+													{ sprintf(
+														/* translators: %s: comma-separated slugs */
+														__( '+ %s', 'dbvc' ),
+														row.added.join( ', ' )
+													) }
+												</span>
+											) }
+											{ ( row.removed || [] ).length >
+												0 && (
+												<span className="description">
+													{ sprintf(
+														/* translators: %s: comma-separated slugs */
+														__( '− %s', 'dbvc' ),
+														row.removed.join( ', ' )
+													) }
+												</span>
+											) }
+										</td>
+									</tr>
+								) ) }
+							</tbody>
+						</table>
+						{ ( preview.blocking || [] ).length > 0 && (
+							<div
+								className="dbvc-inline-notice dbvc-inline-notice--error"
+								role="alert"
+							>
+								<p>
+									<strong>
+										{ __(
+											'This file cannot be applied here.',
+											'dbvc'
+										) }
+									</strong>
+								</p>
+								<ul className="dbvc-ce-config__problems">
+									{ preview.blocking.map( ( line, index ) => (
+										<li key={ index }>{ line }</li>
+									) ) }
+								</ul>
+							</div>
+						) }
+						{ confirmGate && (
+							<div
+								className="dbvc-inline-notice dbvc-inline-notice--warning"
+								role="alertdialog"
+								aria-labelledby="dbvc-ce-config-confirm-gate"
+							>
+								<p id="dbvc-ce-config-confirm-gate">
+									<strong>
+										{ __( 'Turn on apply?', 'dbvc' ) }
+									</strong>{ ' ' }
+									{ __(
+										'This file turns on the apply gate: releases the hub approves for this environment will be written here on its next poll.',
+										'dbvc'
+									) }
+								</p>
+							</div>
+						) }
+						<p
+							className="dbvc-ce__actions"
+							style={ { marginTop: 12 } }
+						>
+							<button
+								type="button"
+								className="btn btn--primary"
+								disabled={
+									!! busy ||
+									! preview.can_apply ||
+									( changes === 0 && ! willEnroll )
+								}
+								onClick={ apply }
+							>
+								{ applyLabel }
+							</button>
+							<button
+								type="button"
+								className="btn btn--ghost"
+								disabled={ !! busy }
+								onClick={ reset }
+							>
+								{ __( 'Cancel', 'dbvc' ) }
+							</button>
+							{ changes === 0 &&
+								! willEnroll &&
+								preview.can_apply && (
+									<span className="subtle">
+										{ __(
+											'This site already matches the file.',
+											'dbvc'
+										) }
+									</span>
+								) }
+						</p>
+					</>
+				) }
+				{ result && (
+					<p className="description" role="status">
+						{ sprintf(
+							/* translators: 1: number of settings changed, 2: UTC time */
+							__(
+								'Last import: %1$d setting(s) changed at %2$s UTC. Recorded in the DBVC activity log.',
+								'dbvc'
+							),
+							result.changed,
+							result.applied_at
+						) }
+					</p>
+				) }
+			</div>
+			<div className="dbvc-tools-panel">
+				<div className="dbvc-ce-panel__head">
+					<h2>{ __( 'Current configuration', 'dbvc' ) }</h2>
+				</div>
+				{ ! inventory ? (
+					<p className="description">{ __( 'Loading…', 'dbvc' ) }</p>
+				) : (
+					<>
+						<dl className="dbvc-ce-kv">
+							{ POLICY_LABELS.map( ( [ key, label ] ) => (
+								<Fragment key={ key }>
+									<dt>{ label }</dt>
+									<dd>{ configValue( policy[ key ] ) }</dd>
+								</Fragment>
+							) ) }
+							<dt>{ __( 'Hub', 'dbvc' ) }</dt>
+							<dd>
+								{ enrollment.enrolled
+									? sprintf(
+											/* translators: 1: hub URL, 2: environment id */
+											__( '%1$s as %2$s', 'dbvc' ),
+											enrollment.hub_url,
+											enrollment.environment_id
+									  )
+									: __( 'not enrolled', 'dbvc' ) }
+							</dd>
+						</dl>
+						{ ( inventory.warnings || [] ).map( ( warning ) => (
+							<div
+								key={ warning.code }
+								className="dbvc-inline-notice dbvc-inline-notice--warning"
+							>
+								<p>{ warning.message }</p>
+							</div>
+						) ) }
+						<h3 style={ { fontSize: 13, margin: '16px 0 8px' } }>
+							{ __( 'Export', 'dbvc' ) }
+						</h3>
+						<p className="description" style={ { marginTop: 0 } }>
+							{ __(
+								'Download this site’s connector policy (and the hub URL when enrolled) to set up other client sites the same way. It never includes this site’s identity, credential or an invitation.',
+								'dbvc'
+							) }
+						</p>
+						<label
+							className="dbvc-ce-check"
+							htmlFor="dbvc-ce-config-include-gate"
+						>
+							<input
+								id="dbvc-ce-config-include-gate"
+								type="checkbox"
+								checked={ includeGate }
+								onChange={ ( e ) =>
+									setIncludeGate( e.target.checked )
+								}
+							/>
+							<span>
+								{ __(
+									'Include the apply-gate setting',
+									'dbvc'
+								) }
+								<span className="description">
+									{ __(
+										'Off: importing sites keep their own apply gate.',
+										'dbvc'
+									) }
+								</span>
+							</span>
+						</label>
+						<p className="dbvc-ce__actions">
+							<button
+								type="button"
+								className="btn btn--ghost"
+								disabled={ !! busy }
+								onClick={ download }
+							>
+								{ busy === 'export'
+									? __( 'Preparing…', 'dbvc' )
+									: __( 'Download configuration', 'dbvc' ) }
+							</button>
+						</p>
+					</>
+				) }
+			</div>
+		</div>
+	);
+}
+
 /* ---------- Rollouts ---------- */
 
 function cohortLabel( index ) {
@@ -12202,6 +13008,9 @@ function App() {
 					onSaved={ load }
 					notify={ notify }
 				/>
+			) }
+			{ overview && view === 'settings' && overview.roles.connector && (
+				<ConfigImport notify={ notify } onApplied={ load } />
 			) }
 			<div className="dbvc-ce-live" aria-live="polite" role="status">
 				{ live }

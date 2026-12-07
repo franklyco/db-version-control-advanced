@@ -7736,7 +7736,7 @@
                 },
                 {
                     "type": "rest",
-                    "identifier": "dbvc/v1/connected-admin/{overview,settings,roles} (role-neutral; literal registrations)",
+                    "identifier": "dbvc/v1/connected-admin/{overview,settings,roles,config,config/export,config/preview,config/apply} (role-neutral; literal registrations; config/* only while the connector gate is ready, see addon.connected_environments.config_import)",
                     "discovery_ids": [],
                     "source_ref": {
                         "path": "admin/class-connected-admin-page.php",
@@ -8673,6 +8673,204 @@
                 ],
                 "live_runtime_verified": false,
                 "notes": "2026-09-19: poll executed over real HTTP in the lab (8 deliveries stored and acknowledged; idle poll retrieves 0). Inspector methods covered by the connector round-trip PHPUnit suite; enroll and deliver executed over real HTTP in the disposable two-server lab. Verified on branch claude/dbvc-connected-agency-m2-receipt (manifest baseline commit retained per check contract)."
+            }
+        },
+        {
+            "id": "addon.connected_environments.config_import",
+            "title": "Connected Environments environment configuration import/export and hub setup files (dbvc-connected-config/1)",
+            "summary": "Onboard a client site from one JSON file instead of copying settings and keys across screens. The file (`dbvc-connected-config/1`, validated by the shared `EnvironmentConfigBundle` with a strict schema: unknown keys rejected at every level, 64 KiB file cap, 512-byte strings, 100-entry lists, depth 8, slugs that sanitize_key would change rejected) carries the hub URL, an optional single-use hub invitation (token, expires_at, client, label) and the portable connector policy: enabled, apply_enabled, post_domains, post_apply_domains, bricks_domains, post_type_meta, receipt_values. It never carries a site's identity (environment_id, installation epoch, principal, sealed hub secret): the new site enrolls with the invitation and the hub mints its own identity and credential, stored with the existing SecretBox. An absent key leaves the setting as it is; a present one sets it exactly. Preview (`wp dbvc connected config-import <file>` or POST `connected-admin/config/preview`) writes nothing and returns per-row state (new/unchanged/changed/cleared, enrollment will_enroll/already_enrolled/no_invitation/other_hub/blocked_*), the invitation only as a 12-hex sha256 digest, warnings (AUTH_KEY/AUTH_SALT missing from wp-config) and blocking reasons (enrolled with another hub, expired invitation, enrollment with the connector off, unknown Bricks domain, emergency-disabled, multisite). Apply (`--yes [--checksum]` or POST `connected-admin/config/apply` with the preview checksum) is refused unless the bytes match the previewed sha256 (hash_equals), writes only changed keys through the add-on settings owner (schema install, provisional identity and reconciliation as on a normal enable), then enrolls only when the site is not enrolled yet; re-import is a no-op. Each apply writes one `connected_config_import` line to the DBVC activity log (row names/states and digests, never a value). Export (`config-export` / GET `connected-admin/config/export`) writes this site's policy plus the hub URL when enrolled, never an invitation or identity; apply_enabled only with --include-apply-enabled. `config-show` / GET `connected-admin/config` report the current policy and enrollment summary without secrets. The REST routes exist only while the connector gate is ready (manage_options + REST nonce); the CLI also works with the connector disabled. Hub side (slice 3): `wp dbvc agency invite --bundle-out=<file> [--policy=<file>] [--force]` or POST `agency/setup-file` (Environments → Invite → Download setup file) validates an optional policy file FIRST (its connector section is carried, enabled forced true; a hub URL in it is replaced by this hub's), then mints one single-use invitation (default 24 h) and returns the setup file; the token appears in that file once, like the invite response, and the hub keeps only its hash. `wp dbvc agency invitation-revoke --invitation=<id>` / POST `agency/invitation-revoke` (Invitations → Revoke) expires an unused invitation immediately (idempotent; a consumed one is refused — revoke the environment instead). A server-path policy (`policy_file`) is accepted only from WP-CLI.",
+            "status": "experimental",
+            "primary_category": "settings_configuration",
+            "tags": [
+                "operation:configure",
+                "operation:inspect",
+                "risk:remote_write",
+                "scope:addon:agency_control",
+                "scope:addon:connected_environments",
+                "surface:admin",
+                "surface:cli",
+                "surface:rest",
+                "workflow:connected_environments"
+            ],
+            "aliases": [
+                "connected config import",
+                "download setup file",
+                "import environment configuration",
+                "invite --bundle-out",
+                "setup file",
+                "wp dbvc agency invitation-revoke",
+                "wp dbvc connected config-export",
+                "wp dbvc connected config-import"
+            ],
+            "addon_or_owner": "Connected Environments add-on",
+            "runtime_entrypoint": "wp dbvc connected config-import",
+            "surfaces": [
+                {
+                    "type": "cli",
+                    "identifier": "wp dbvc connected config-show|config-export|config-import",
+                    "discovery_ids": [
+                        "cli.command.dbvc.connected.config-show",
+                        "cli.command.dbvc.connected.config-export",
+                        "cli.command.dbvc.connected.config-import"
+                    ],
+                    "source_ref": {
+                        "path": "commands/class-connected-cli.php",
+                        "line": 1
+                    }
+                },
+                {
+                    "type": "rest",
+                    "identifier": "dbvc/v1/connected-admin/config (GET), config/export (GET), config/preview (POST), config/apply (POST); registered only while the connector gate is ready",
+                    "discovery_ids": [],
+                    "source_ref": {
+                        "path": "admin/class-connected-admin-page.php",
+                        "line": 138
+                    }
+                },
+                {
+                    "type": "admin",
+                    "identifier": "DBVC Export > Connected Environments > Settings: Import configuration card (preview table, Apply / Apply and enroll), Current configuration view, Download configuration",
+                    "discovery_ids": [],
+                    "source_ref": {
+                        "path": "src/connected-app/index.js",
+                        "line": 1
+                    }
+                },
+                {
+                    "type": "cli",
+                    "identifier": "wp dbvc agency invitation-revoke (and invite --bundle-out/--policy, owned by cli.agency.manage)",
+                    "discovery_ids": [
+                        "cli.command.dbvc.agency.invitation-revoke"
+                    ],
+                    "source_ref": {
+                        "path": "commands/class-agency-cli.php",
+                        "line": 1
+                    }
+                },
+                {
+                    "type": "rest",
+                    "identifier": "dbvc/v1/agency/setup-file and agency/invitation-revoke (POST; publisher-capability writes built from the hub admin method map)",
+                    "discovery_ids": [],
+                    "source_ref": {
+                        "path": "addons/agency-control/src/Admin/RestController.php",
+                        "line": 23
+                    }
+                }
+            ],
+            "requirements": [
+                "manage_options for the REST routes (cookie auth + wp_rest nonce); WP-CLI for the commands",
+                "Connector gate ready for the REST routes; the CLI works in any gate state",
+                "For enrollment: a fresh hub invitation and outbound HTTPS to the hub"
+            ],
+            "inputs": [
+                "A dbvc-connected-config/1 JSON file (at most 64 KiB)",
+                "apply: the sha256 checksum returned by the preview"
+            ],
+            "outputs": [
+                "Preview rows with state, current/incoming display values, added/removed lists, safety-gate flag; the invitation as a digest only",
+                "Apply summary: changed count, enrollment outcome (environment id or error code), settings errors, refreshed inventory",
+                "Export: the bundle JSON and a suggested filename"
+            ],
+            "artifacts": [
+                "One DBVC activity-log line per apply (event connected_config_import)"
+            ],
+            "storage_touched": [
+                "dbvc_addon_connected_environments_enabled",
+                "dbvc_addon_connected_environments_apply_enabled",
+                "dbvc_connected_post_domains",
+                "dbvc_connected_post_apply_domains",
+                "dbvc_connected_post_type_meta",
+                "dbvc_connected_bricks_domains",
+                "dbvc_connected_receipt_values",
+                "wp_dbvc_ce_state (via enrollment)",
+                "wp_dbvc_activity_log",
+                "Outbound HTTPS to the hub (enrollment exchange only)",
+                "wp_dbvc_ac_invitations (hub: one row per setup file; revoke sets expires_at to now)"
+            ],
+            "settings": [
+                "dbvc_addon_connected_environments_enabled",
+                "dbvc_addon_connected_environments_apply_enabled",
+                "dbvc_connected_post_domains",
+                "dbvc_connected_post_apply_domains",
+                "dbvc_connected_post_type_meta",
+                "dbvc_connected_bricks_domains",
+                "dbvc_connected_receipt_values"
+            ],
+            "hooks": [
+                "dbvc_connected_allow_insecure_hub"
+            ],
+            "safety": {
+                "classification": "remote_write",
+                "human_reviewed": true,
+                "dry_run": "yes",
+                "idempotency": "yes",
+                "backup_required": false,
+                "warnings": [
+                    "Apply can turn the connector's apply gate on when the file says so; the preview flags that row as a safety gate and export leaves it out by default.",
+                    "The file is plain JSON: its only secret is a single-use, expiring hub invitation (the hub keeps only its hash). Treat an unused setup file as a credential until it expires or is consumed.",
+                    "A site enrolled with a different hub is refused; the file never re-enrolls or clones an identity."
+                ]
+            },
+            "source_refs": [
+                {
+                    "path": "includes/Dbvc/ConnectedProtocol/EnvironmentConfigBundle.php"
+                },
+                {
+                    "path": "addons/connected-environments/src/Config/ConfigImportService.php"
+                },
+                {
+                    "path": "commands/class-connected-cli.php"
+                },
+                {
+                    "path": "admin/class-connected-admin-page.php"
+                },
+                {
+                    "path": "addons/agency-control/src/Enrollment/SetupFileService.php"
+                },
+                {
+                    "path": "addons/agency-control/src/Enrollment/EnrollmentService.php"
+                },
+                {
+                    "path": "commands/class-agency-cli.php"
+                }
+            ],
+            "test_refs": [
+                "tests/phpunit/ConnectedConfigImportTest.php",
+                "tests/phpunit/ConnectedSetupFileTest.php"
+            ],
+            "doc_refs": [
+                "docs/implementation/active/connected-environments-operator-runbook.md",
+                "docs/implementation/active/connected-environments-agency-control.md"
+            ],
+            "related": [
+                "cli.connected.transport",
+                "addon.connected_environments.admin_page",
+                "protocol.connected.contracts"
+            ],
+            "known_gaps": [
+                "Filter-only policy (dbvc_connected_post_ignored_meta_keys, dbvc_connected_post_media_meta_keys, dbvc_connected_service_post_type) is code, not data, and is not carried.",
+                "The admin card is not yet exercised in a browser on the live fleet."
+            ],
+            "opportunity": {
+                "disposition": "not_recommended",
+                "priority": "none",
+                "effort": "medium",
+                "recommended_surface": "none",
+                "rationale": "This is the implemented import/export surface; the admin-page card and the hub setup-file download extend it in follow-up slices rather than adding a new interface.",
+                "reviewed_date": "2026-11-23"
+            },
+            "verification": {
+                "repository_commit": "78a06ad6429574bc1ac88158ec7c037b257dd3a6",
+                "verified_date": "2026-11-23",
+                "evidence_types": [
+                    "build_artifact",
+                    "focused_unit_test",
+                    "rest_authorization_contract_test",
+                    "source_review",
+                    "static_registration_discovery"
+                ],
+                "live_runtime_verified": false,
+                "notes": "2026-11-23 (slice 1): ConnectedConfigImportTest (15 tests) covers the strict schema (unknown keys at every level, caps, slug/token/url/boolean rules), preview without writes and without echoing the token, checksum binding (missing/mismatch refused, nothing written), policy writes + single enrollment call + audit line without the token, no-op re-import on an enrolled site, refusal when enrolled with another hub / expired invitation / connector off / unknown Bricks domain, failed enrollment keeping policy and auditing as warning, apply-gate row, export without identity round-tripping as all-unchanged, an in-process hub invitation -> file -> real exchange end to end, and REST gating (404 with the connector off, 403 editor, 409 checksum mismatch, 200 admin). Not yet exercised on the live fleet. Slice 2 (2026-11-23): admin card built (npx wp-scripts build connected-app), lint clean; group suite 295/295. Slice 3 (2026-11-23): ConnectedSetupFileTest (5) covers setup file shape (this hub's URL replaces the policy's, policy connector carried, 24 h default, find() without token hash), no orphan invitation on a refused policy, setup file → importer → real exchange end to end, revoke idempotency + expired exchange refusal + consumed refusal, REST 403/200/400 (server path refused) and listings without tokens. Group 300/300."
             }
         },
         {

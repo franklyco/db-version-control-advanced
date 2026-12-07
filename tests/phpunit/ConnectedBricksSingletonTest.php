@@ -24,6 +24,7 @@ class ConnectedBricksSingletonTest extends WP_UnitTestCase
         delete_option(DomainRegistry::OPTION_BRICKS_DOMAINS);
         delete_option('bricks_theme_styles');
         delete_option('bricks_breakpoints');
+        delete_option('bricks_global_pseudo_classes');
         DomainRegistry::reset_observers();
     }
 
@@ -32,6 +33,7 @@ class ConnectedBricksSingletonTest extends WP_UnitTestCase
         delete_option(DomainRegistry::OPTION_BRICKS_DOMAINS);
         delete_option('bricks_theme_styles');
         delete_option('bricks_breakpoints');
+        delete_option('bricks_global_pseudo_classes');
         DomainRegistry::reset_observers();
         remove_filter('dbvc_connected_bricks_available', '__return_true');
         parent::tear_down();
@@ -107,6 +109,38 @@ class ConnectedBricksSingletonTest extends WP_UnitTestCase
 
         // Only the singleton sentinel is a valid storage key.
         $this->assertSame('unsupported', $observer->snapshot(['storage_key' => 'something-else'])['status']);
+    }
+
+    /**
+     * Bricks keeps `bricks_global_pseudo_classes` as a flat ordered list of strings.
+     * Declared as a keyed collection (until 2.6.1) every entry failed the stable-key
+     * check and the domain only ever produced an incomplete `collection.order` row;
+     * as a singleton the whole list is one complete, hashable object.
+     */
+    public function test_pseudo_classes_is_a_singleton_over_the_flat_string_list(): void
+    {
+        update_option(DomainRegistry::OPTION_BRICKS_DOMAINS, ['pseudo_classes']);
+        DomainRegistry::reset_observers();
+        $observer = DomainRegistry::observer_for(DomainRegistry::DOMAIN_BRICKS_PSEUDO_CLASSES);
+        $this->assertInstanceOf(BricksOptionSingletonObserver::class, $observer);
+        $this->assertSame('bricks_global_pseudo_classes', $observer->option_name());
+        $this->assertTrue(DomainRegistry::is_singleton_domain(DomainRegistry::DOMAIN_BRICKS_PSEUDO_CLASSES));
+
+        update_option('bricks_global_pseudo_classes', [':hover', ':before', ':after', ':active', ':focus']);
+        $inventory = $observer->inventory([]);
+        $this->assertSame('available', $inventory['status']);
+        $this->assertTrue($inventory['complete']);
+        $this->assertCount(1, $inventory['items']);
+        $this->assertSame(BricksOptionSingletonObserver::SINGLETON_KEY, $inventory['items'][0]['storage_key']);
+        $this->assertSame([], $inventory['problems'] ?? []);
+
+        $hit = $observer->snapshot(['storage_key' => BricksOptionSingletonObserver::SINGLETON_KEY]);
+        $this->assertTrue($hit['complete']);
+        $this->assertSame($inventory['items'][0]['hash'], $hit['semantic_hash']);
+
+        // Order is design: a reordered list is a different object.
+        update_option('bricks_global_pseudo_classes', [':before', ':hover', ':after', ':active', ':focus']);
+        $this->assertNotSame($hit['semantic_hash'], $observer->snapshot(['storage_key' => BricksOptionSingletonObserver::SINGLETON_KEY])['semantic_hash']);
     }
 
     public function test_dependency_ledger_is_non_blocking_for_singletons(): void

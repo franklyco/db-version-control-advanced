@@ -244,6 +244,106 @@ if (! class_exists('DBVC_Connected_CLI_Inspector')) {
 		}
 
 		/**
+		 * Environment configuration bundle: the portable policy + enrollment summary on this site.
+		 * Works with the connector disabled, so a fresh site can be set up from a file.
+		 *
+		 * @return array|WP_Error
+		 */
+		public static function config_show() {
+			$available = self::require_config_available();
+			if (is_wp_error($available)) {
+				return $available;
+			}
+
+			return (new \Dbvc\Connected\Config\ConfigImportService())->inventory();
+		}
+
+		/**
+		 * @param array $assoc_args out, force, include_apply_enabled, label
+		 * @return array|WP_Error
+		 */
+		public static function config_export(array $assoc_args) {
+			$available = self::require_config_available();
+			if (is_wp_error($available)) {
+				return $available;
+			}
+			$export = (new \Dbvc\Connected\Config\ConfigImportService())->export([
+				'include_apply_enabled' => self::truthy($assoc_args['include_apply_enabled'] ?? false),
+				'label' => (string) ($assoc_args['label'] ?? ''),
+			]);
+			$out = (string) ($assoc_args['out'] ?? '');
+			if ($out === '') {
+				return $export;
+			}
+			$written = self::write_file($out, $export['json'], ! empty($assoc_args['force']));
+			if (is_wp_error($written)) {
+				return $written;
+			}
+
+			return ['written' => $out, 'bytes' => $written];
+		}
+
+		/**
+		 * Preview (default) or apply an environment configuration bundle file.
+		 *
+		 * @param array $assoc_args file, yes, checksum
+		 * @return array|WP_Error
+		 */
+		public static function config_import(array $assoc_args) {
+			$available = self::require_config_available();
+			if (is_wp_error($available)) {
+				return $available;
+			}
+			$raw = self::read_config_file((string) ($assoc_args['file'] ?? ''));
+			if (is_wp_error($raw)) {
+				return $raw;
+			}
+			$service = new \Dbvc\Connected\Config\ConfigImportService();
+			$preview = $service->preview($raw);
+			if (is_wp_error($preview) || ! self::truthy($assoc_args['yes'] ?? false)) {
+				return $preview;
+			}
+			// The bytes were read once, so the apply is bound to what was just previewed;
+			// --checksum binds it to an earlier preview run instead.
+			$checksum = trim((string) ($assoc_args['checksum'] ?? ''));
+
+			return $service->apply($raw, $checksum !== '' ? $checksum : (string) $preview['checksum']);
+		}
+
+		/**
+		 * @param string $file
+		 * @return string|WP_Error
+		 */
+		private static function read_config_file($file) {
+			if ($file === '') {
+				return new WP_Error('dbvc_connected_file_missing', 'Name the configuration file to import.');
+			}
+			if (! is_file($file) || ! is_readable($file)) {
+				return new WP_Error('dbvc_connected_file_missing', 'Configuration file not found or unreadable: ' . $file);
+			}
+			$size = filesize($file);
+			if ($size === false || $size > \Dbvc\ConnectedProtocol\EnvironmentConfigBundle::MAX_BYTES) {
+				return new WP_Error('dbvc_connected_config_too_large', sprintf('The file is larger than the %d byte limit, so nothing was read.', \Dbvc\ConnectedProtocol\EnvironmentConfigBundle::MAX_BYTES));
+			}
+			$raw = file_get_contents($file, false, null, 0, \Dbvc\ConnectedProtocol\EnvironmentConfigBundle::MAX_BYTES + 1);
+
+			return $raw === false ? new WP_Error('dbvc_connected_file_missing', 'Could not read ' . $file) : (string) $raw;
+		}
+
+		/**
+		 * The configuration commands need the add-on code, not a ready gate: importing is how a fresh site gets enabled.
+		 *
+		 * @return true|WP_Error
+		 */
+		private static function require_config_available() {
+			if (! class_exists('DBVC_Connected_Environments_Addon') || ! class_exists('\Dbvc\Connected\Config\ConfigImportService')) {
+				return new WP_Error('dbvc_connected_cli_unavailable', 'The Connected Environments add-on is unavailable in this checkout.');
+			}
+
+			return true;
+		}
+
+		/**
 		 * @param array $assoc_args
 		 * @return array|WP_Error
 		 */
@@ -816,6 +916,145 @@ if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI_Command') && ! class_exi
 				return;
 			}
 			WP_CLI::line($output);
+		}
+
+		/**
+		 * Show this site's portable Connected Environments configuration and enrollment summary (no secrets).
+		 *
+		 * Works while the connector is disabled.
+		 *
+		 * ## EXAMPLES
+		 *
+		 * wp dbvc connected config-show
+		 *
+		 * @subcommand config-show
+		 *
+		 * @param array $args
+		 * @param array $assoc_args
+		 * @return void
+		 */
+		public function config_show($args, $assoc_args) {
+			unset($args, $assoc_args);
+			$this->emit_json(DBVC_Connected_CLI_Inspector::config_show());
+		}
+
+		/**
+		 * Export this site's portable connector policy as a dbvc-connected-config/1 file.
+		 *
+		 * Never exports the site's identity, hub credential or an invitation. The hub URL is included when the site is enrolled. The apply gate is left out unless --include-apply-enabled is passed, so importing the file elsewhere keeps that site's gate as it is.
+		 *
+		 * ## OPTIONS
+		 *
+		 * [--out=<path>]
+		 * : Write the file here (refuses to overwrite without --force). Default: print the export to stdout.
+		 *
+		 * [--force]
+		 * : Overwrite an existing --out file.
+		 *
+		 * [--include-apply-enabled]
+		 * : Also carry this site's apply-gate setting.
+		 *
+		 * [--label=<label>]
+		 * : Label stored in the file.
+		 *
+		 * ## EXAMPLES
+		 *
+		 * wp dbvc connected config-export --out=/tmp/fleet-policy.json
+		 *
+		 * @subcommand config-export
+		 *
+		 * @param array $args
+		 * @param array $assoc_args
+		 * @return void
+		 */
+		public function config_export($args, $assoc_args) {
+			unset($args);
+			if (isset($assoc_args['include-apply-enabled'])) {
+				$assoc_args['include_apply_enabled'] = $assoc_args['include-apply-enabled'];
+			}
+			$result = DBVC_Connected_CLI_Inspector::config_export($assoc_args);
+			if (is_wp_error($result)) {
+				WP_CLI::error($result->get_error_message());
+			}
+			if (isset($result['written'])) {
+				WP_CLI::success(sprintf('Wrote %s (%d bytes).', (string) $result['written'], (int) $result['bytes']));
+				return;
+			}
+			WP_CLI::line(rtrim((string) $result['json']));
+		}
+
+		/**
+		 * Preview, then optionally apply, an environment configuration file (dbvc-connected-config/1).
+		 *
+		 * Without --yes nothing is written: the command prints what would change, row by row, and the file checksum. With --yes the policy is written and, when the file carries an invitation and this site is not enrolled yet, the site enrolls with the hub. An invitation token is only ever shown as a short sha256 digest. Re-importing the same file changes nothing.
+		 *
+		 * ## OPTIONS
+		 *
+		 * <file>
+		 * : Path to the configuration file.
+		 *
+		 * [--yes]
+		 * : Apply after previewing.
+		 *
+		 * [--checksum=<sha256>]
+		 * : With --yes, refuse unless the file still matches the checksum printed by an earlier preview.
+		 *
+		 * [--format=<format>]
+		 * : table or json. Default: table.
+		 *
+		 * ## EXAMPLES
+		 *
+		 * wp dbvc connected config-import ~/client-setup.json
+		 * wp dbvc connected config-import ~/client-setup.json --yes --checksum=3f9a…
+		 *
+		 * @subcommand config-import
+		 *
+		 * @param array $args
+		 * @param array $assoc_args
+		 * @return void
+		 */
+		public function config_import($args, $assoc_args) {
+			$assoc_args['file'] = (string) ($args[0] ?? '');
+			$format = sanitize_key((string) ($assoc_args['format'] ?? 'table'));
+			if (! in_array($format, ['table', 'json'], true)) {
+				WP_CLI::error('Format must be table or json.');
+			}
+			$result = DBVC_Connected_CLI_Inspector::config_import($assoc_args);
+			if (is_wp_error($result)) {
+				$data = (array) $result->get_error_data();
+				foreach (array_merge((array) ($data['errors'] ?? []), (array) ($data['blocking'] ?? [])) as $line) {
+					WP_CLI::warning((string) $line);
+				}
+				WP_CLI::error($result->get_error_message());
+			}
+			if ($format === 'json') {
+				WP_CLI::line(wp_json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+				return;
+			}
+			\WP_CLI\Utils\format_items('table', (array) $result['rows'], ['label', 'state', 'current', 'incoming', 'note']);
+			foreach ((array) ($result['warnings'] ?? []) as $warning) {
+				WP_CLI::warning((string) ($warning['message'] ?? ''));
+			}
+			if (empty($result['applied'])) {
+				foreach ((array) ($result['blocking'] ?? []) as $line) {
+					WP_CLI::warning((string) $line);
+				}
+				WP_CLI::log('Checksum: ' . (string) $result['checksum']);
+				WP_CLI::log(empty($result['can_apply']) ? 'This file cannot be applied here.' : 'Preview only; nothing was written. Re-run with --yes to apply.');
+				return;
+			}
+			foreach ((array) ($result['errors'] ?? []) as $line) {
+				WP_CLI::warning((string) $line);
+			}
+			$enrollment = (array) $result['enrollment'];
+			if (! empty($enrollment['attempted']) && empty($enrollment['ok'])) {
+				WP_CLI::error(sprintf('Policy applied (%d change(s)), but enrollment failed: %s', (int) $result['changed'], (string) ($enrollment['error'] ?? '')));
+			}
+			WP_CLI::success(sprintf(
+				'Applied: %d setting(s) changed%s.',
+				(int) $result['changed'],
+				! empty($enrollment['attempted']) ? '; enrolled as ' . (string) ($enrollment['environment_id'] ?? '') : ''
+			));
 		}
 
 		/**

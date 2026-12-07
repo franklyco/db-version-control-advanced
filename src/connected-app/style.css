@@ -363,3 +363,11 @@
   .dbvc-ce-vals { grid-template-columns: 1fr; }
   .dbvc-ce-vals__cell--before { border-right: 0; border-bottom: 1px solid var(--dbvc-ce-color-border); }
 }
+
+/* Environment configuration import / export */
+.dbvc-ce-config__table td { vertical-align: top; }
+.dbvc-ce-config__table td .description { display: block; color: var(--dbvc-ce-color-text-muted); font-size: 12px; margin-top: 2px; }
+.dbvc-ce-config__value { overflow-wrap: anywhere; font-size: 12px; }
+.dbvc-ce-config__problems { margin: 4px 0 0 18px; list-style: disc; }
+.dbvc-ce-config input[type="file"] { max-width: 100%; }
+@media (max-width: 960px) { .dbvc-ce-config.dbvc-ce-grid { grid-template-columns: 1fr; } }

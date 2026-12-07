@@ -87,6 +87,35 @@ final class EnrollmentService
     }
 
     /**
+     * Administrator action: revoke an invitation that has not been used, e.g. a
+     * setup file that was mailed but never imported. Idempotent: an already
+     * expired invitation reports `expired`; a consumed one cannot be revoked
+     * (revoke the environment instead).
+     *
+     * @param int $invitation_id
+     * @return array<string, mixed>|\WP_Error
+     */
+    public function revoke_invitation($invitation_id)
+    {
+        $invitation_id = (int) $invitation_id;
+        $row = $invitation_id > 0 ? $this->invitations->find($invitation_id) : null;
+        if ($row === null) {
+            return new \WP_Error('dbvc_agency_invitation_not_found', 'Invitation not found.', ['status' => 404]);
+        }
+        if ($row['consumed_at'] !== null && $row['consumed_at'] !== '') {
+            return new \WP_Error('dbvc_agency_invitation_consumed', 'That invitation was already used to enroll ' . (string) $row['consumed_environment_id'] . '; revoke the environment instead.', ['status' => 409]);
+        }
+        $revoked = $this->invitations->expire_now($invitation_id);
+
+        return [
+            'invitation_id' => $invitation_id,
+            'client_id' => (string) $row['client_id'],
+            'environment_label' => (string) $row['environment_label'],
+            'state' => $revoked ? 'revoked' : 'expired',
+        ];
+    }
+
+    /**
      * Connector-facing exchange: consume the invitation, bind a principal,
      * assign the epoch, and return the credential exactly once.
      *

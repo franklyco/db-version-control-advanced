@@ -7,7 +7,7 @@ use Dbvc\ConnectedProtocol\ObservationEvent;
 
 /**
  * M9 slice 6a — additional Bricks domains under the `wp.bricks:` namespace
- * (color palettes, pseudo-classes, class/variable categories). They are opt-in
+ * (color palettes, class/variable categories; pseudo-classes is a singleton). They are opt-in
  * per connector (default none), ride the existing collection observer + apply
  * path, and carry no cross-object id reference (components land in 6b).
  *
