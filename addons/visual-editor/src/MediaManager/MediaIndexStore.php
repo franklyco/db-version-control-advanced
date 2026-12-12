@@ -98,15 +98,15 @@ final class MediaIndexStore
     }
 
     /**
-     * A fresh `vmig_` generation id. Uses PHP's own randomness, not wp_rand(): the
-     * add-on can reach this while its plugin file is still loading, before WordPress
-     * includes pluggable.php.
+     * A fresh `vmig_` generation id. {@see GenerationIds} mints it without wp_rand():
+     * the add-on can reach this while its plugin file is still loading, before
+     * WordPress includes pluggable.php.
      *
      * @return string
      */
     private function newGeneration()
     {
-        return 'vmig_' . substr(hash('sha256', uniqid('dbvc_media_index', true) . random_bytes(16)), 0, 20);
+        return GenerationIds::index();
     }
 
     /**

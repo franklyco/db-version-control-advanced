@@ -178,7 +178,7 @@ final class MediaIndexInvalidator
             return;
         }
 
-        $generation = 'vmsg_' . substr(hash('sha256', uniqid('dbvc_media_reindex', true) . wp_rand()), 0, 20);
+        $generation = GenerationIds::scan();
         $scanned = $this->scanner->scan([
             ['family' => $family, 'subtype' => $subtype, 'id' => $id],
         ], $generation, true);

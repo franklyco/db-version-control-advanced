@@ -303,11 +303,14 @@ if (! class_exists('DBVC_Visual_Editor_Addon')) {
                     'label' => __('Index Bricks ACF dynamic-data tags', 'dbvc'),
                     'input' => 'checkbox',
                     'help' => self::bricks_acf_tag_index_help(),
+                    'meta' => self::bricks_acf_tag_index_meta(),
                 ],
                 self::OPTION_BRICKS_ACF_FIELDS_CACHE_ENABLED => [
                     'label' => __('Cache the Bricks ACF field schema', 'dbvc'),
                     'input' => 'checkbox',
                     'help' => self::bricks_acf_fields_cache_help(),
+                    'meta' => self::bricks_acf_fields_cache_meta(),
+                    'details' => self::bricks_acf_fields_cache_details(),
                     'actions' => [
                         ['action' => 'bricks-acf-fields-cache-rebuild', 'label' => __('Rebuild now', 'dbvc')],
                         ['action' => 'bricks-acf-fields-cache-verify', 'label' => __('Verify now', 'dbvc')],
@@ -317,12 +320,23 @@ if (! class_exists('DBVC_Visual_Editor_Addon')) {
         }
 
         /**
-         * Settings-page help text for the R5.later-perf-a switch, including the
-         * shim's live status so the maintainer can see why it is (not) active.
+         * Settings-page description for the R5.later-perf-a switch (static text;
+         * the live status is in bricks_acf_tag_index_meta()).
          *
          * @return string
          */
         public static function bricks_acf_tag_index_help()
+        {
+            return __('Speeds up every frontend and REST request on Bricks sites with large group-nested ACF schemas by giving Bricks\' ACF dynamic-data provider an indexed nested-group lookup (identical output, verified on save). Applies site-wide, regardless of the Visual Editor activation switch; default off. Only arms when the installed Bricks code matches a pinned fingerprint and that fingerprint has been verified on this site; after a Bricks update to another pinned version it re-verifies itself in the background.', 'dbvc');
+        }
+
+        /**
+         * Live status line for the R5.later-perf-a switch, so the maintainer can
+         * see why the shim is (not) active.
+         *
+         * @return string
+         */
+        public static function bricks_acf_tag_index_meta()
         {
             $status = \Dbvc\VisualEditor\Performance\Bricks\AcfTagIndexShim::status();
             $verified = (string) $status['verified'];
@@ -334,7 +348,7 @@ if (! class_exists('DBVC_Visual_Editor_Addon')) {
 
             return sprintf(
                 /* translators: 1: Bricks version label or "unknown", 2: gate state, 3: verification summary */
-                __('Speeds up every frontend and REST request on Bricks sites with large group-nested ACF schemas by giving Bricks\' ACF dynamic-data provider an indexed nested-group lookup (identical output, verified on save). Applies site-wide, regardless of the Visual Editor activation switch; default off. Only arms when the installed Bricks code matches a pinned fingerprint and that fingerprint has been verified on this site; after a Bricks update to another pinned version it re-verifies itself in the background. Detected: %1$s · gate: %2$s · verification: %3$s.', 'dbvc'),
+                __('Detected: %1$s · gate: %2$s · verification: %3$s.', 'dbvc'),
                 (string) $status['bricks'],
                 $state,
                 $verified === '' ? 'never run' : (strpos($verified, 'failed:') === 0 ? 'FAILED — registries differed' : 'passed for ' . substr($verified, 0, 12))
@@ -342,11 +356,45 @@ if (! class_exists('DBVC_Visual_Editor_Addon')) {
         }
 
         /**
-         * Settings-page help text for the R5.later-perf-b switch with the live cache status.
+         * Settings-page description for the R5.later-perf-b switch (static text;
+         * the live status is in bricks_acf_fields_cache_meta()).
          *
          * @return string
          */
         public static function bricks_acf_fields_cache_help()
+        {
+            return sprintf(
+                /* translators: %d: TTL in hours */
+                __('Removes the remaining per-request cost of Bricks materialising the ACF schema (about 2 s on large group-nested schemas) by keeping the field definitions in a persistent, fingerprinted cache and handing them to Bricks before it registers dynamic-data tags. Applies to every frontend and REST request; admin screens always use live ACF. Invalidated by ACF field-group edits, theme/plugin changes, file changes in field-registering PHP, saves of configured post types, a %d-hour TTL and a daily verification that rebuilds and compares.', 'dbvc'),
+                (int) round(\Dbvc\VisualEditor\Performance\Bricks\AcfFieldsCache::ttl() / HOUR_IN_SECONDS)
+            );
+        }
+
+        /**
+         * "N field(s) differed" for the perf-b status line; a divergence that
+         * only moved fields reads "field order changed".
+         *
+         * @param mixed $differing
+         * @param bool  $reordered
+         * @return string
+         */
+        private static function bricks_acf_fields_cache_difference($differing, $reordered)
+        {
+            $differing = (int) $differing;
+
+            if ($differing === 0 && $reordered) {
+                return 'field order changed';
+            }
+
+            return sprintf('%d field(s) differed', $differing) . ($reordered ? ', order changed' : '');
+        }
+
+        /**
+         * Live status line for the R5.later-perf-b switch.
+         *
+         * @return string
+         */
+        public static function bricks_acf_fields_cache_meta()
         {
             $status = \Dbvc\VisualEditor\Performance\Bricks\AcfFieldsCache::status();
             $meta = (array) $status['meta'];
@@ -355,22 +403,133 @@ if (! class_exists('DBVC_Visual_Editor_Addon')) {
                 ? sprintf('%s ago, %s, %d fields', human_time_diff((int) $meta['built_at']), size_format((int) ($meta['bytes'] ?? 0)), (int) ($meta['fields'] ?? 0))
                 : 'never';
             $verify = ! empty($meta['last_verify_at'])
-                ? sprintf('%s ago — %s', human_time_diff((int) $meta['last_verify_at']), ! empty($meta['last_verify_ok']) ? 'identical' : sprintf('%d field(s) differed (replaced)', (int) ($meta['last_verify_differing'] ?? 0)))
+                ? sprintf('%s ago — %s', human_time_diff((int) $meta['last_verify_at']), ! empty($meta['last_verify_ok']) ? 'identical' : self::bricks_acf_fields_cache_difference($meta['last_verify_differing'] ?? 0, ! empty($meta['last_verify_reordered'])) . ' (replaced)')
                 : 'pending (runs via WP-Cron shortly after enabling)';
             $divergence = ! empty($meta['last_divergence_at'])
-                ? sprintf(' Last divergence: %s ago (%d field(s)) — add a trigger for whatever changed.', human_time_diff((int) $meta['last_divergence_at']), (int) ($meta['last_divergence_differing'] ?? 0))
+                ? sprintf(' Last divergence: %s ago (%s) — add a trigger for whatever changed.', human_time_diff((int) $meta['last_divergence_at']), self::bricks_acf_fields_cache_difference($meta['last_divergence_differing'] ?? 0, ! empty($meta['last_divergence_reordered'])))
                 : '';
 
             return sprintf(
-                /* translators: 1: Bricks version label or "unknown", 2: gate state, 3: build summary, 4: verification summary, 5: TTL in hours, 6: divergence note */
-                __('Removes the remaining per-request cost of Bricks materialising the ACF schema (about 2 s on large group-nested schemas) by keeping the field definitions in a persistent, fingerprinted cache and handing them to Bricks before it registers dynamic-data tags. Applies to every frontend and REST request; admin screens always use live ACF. Invalidated by ACF field-group edits, theme/plugin changes, file changes in field-registering PHP, saves of configured post types, a %5$d-hour TTL and a daily verification that rebuilds and compares. Detected: %1$s · gate: %2$s · built: %3$s · verification: %4$s.%6$s', 'dbvc'),
+                /* translators: 1: Bricks version label or "unknown", 2: gate state, 3: build summary, 4: verification summary, 5: divergence note */
+                __('Detected: %1$s · gate: %2$s · built: %3$s · verification: %4$s.%5$s', 'dbvc'),
                 (string) $status['bricks'],
                 $gate,
                 $built,
                 $verify,
-                (int) round($status['ttl'] / HOUR_IN_SECONDS),
                 $divergence
             );
+        }
+
+        /**
+         * Collapsible "changes from the last scan" list for the R5.later-perf-b
+         * switch, from meta `last_changes` (recorded by a rebuild that replaced
+         * a stored build, or by a verify divergence). Plain strings only; the
+         * settings renderer escapes them.
+         *
+         * @return array<string, mixed>|null null when nothing has been recorded
+         */
+        public static function bricks_acf_fields_cache_details()
+        {
+            $meta = get_option(\Dbvc\VisualEditor\Performance\Bricks\AcfFieldsCache::OPTION_META, []);
+            $changes = is_array($meta) && isset($meta['last_changes']) && is_array($meta['last_changes']) ? $meta['last_changes'] : null;
+
+            if ($changes === null) {
+                return null;
+            }
+
+            $totals = array_merge(['added' => 0, 'removed' => 0, 'changed' => 0], (array) ($changes['totals'] ?? []));
+            $scan = ($changes['scan'] ?? '') === 'verify' ? __('verify', 'dbvc') : __('rebuild', 'dbvc');
+            $when = ! empty($changes['at']) ? sprintf(__('%s ago', 'dbvc'), human_time_diff((int) $changes['at'])) : __('unknown time', 'dbvc');
+            $cap = (int) ($changes['cap'] ?? 0);
+
+            $sections = [];
+            foreach ([
+                'added' => __('Added', 'dbvc'),
+                'removed' => __('Removed', 'dbvc'),
+                'changed' => __('Changed', 'dbvc'),
+            ] as $category => $heading) {
+                $total = (int) $totals[$category];
+                if ($total === 0) {
+                    continue;
+                }
+
+                $items = [];
+                foreach ((array) ($changes[$category] ?? []) as $item) {
+                    if (is_array($item)) {
+                        $items[] = self::describe_field_change($item);
+                    }
+                }
+
+                $shown = count($items);
+                if ($total > $shown) {
+                    /* translators: 1: number not listed, 2: per-category cap */
+                    $items[] = sprintf(__('…and %1$d more (only the first %2$d are stored).', 'dbvc'), $total - $shown, $cap);
+                }
+
+                $sections[] = ['heading' => sprintf('%s (%d)', $heading, $total), 'items' => $items];
+            }
+
+            $intro = ($changes['scan'] ?? '') === 'verify'
+                ? __('The daily verification built the schema fresh and it differed from the stored build, which was replaced.', 'dbvc')
+                : __('A rebuild replaced a stored build that no longer matched the site (an invalidation trigger fired).', 'dbvc');
+            $intro .= ' ' . sprintf(
+                /* translators: 1: previous field count, 2: new field count */
+                __('Top-level fields: %1$d before, %2$d after.', 'dbvc'),
+                (int) ($changes['previous_fields'] ?? 0),
+                (int) ($changes['current_fields'] ?? 0)
+            );
+
+            return [
+                'summary' => sprintf(
+                    /* translators: 1: scan type, 2: relative time, 3: added, 4: removed, 5: changed */
+                    __('Changes from the last scan (%1$s, %2$s): %3$d added, %4$d removed, %5$d changed', 'dbvc'),
+                    $scan,
+                    $when,
+                    (int) $totals['added'],
+                    (int) $totals['removed'],
+                    (int) $totals['changed']
+                ),
+                'intro' => $intro,
+                'sections' => $sections,
+                'footer' => ! empty($changes['reordered']) ? __('The order of top-level fields also changed.', 'dbvc') : '',
+            ];
+        }
+
+        /**
+         * One plain-text line for a recorded field change.
+         *
+         * @param array<string, mixed> $item
+         * @return string
+         */
+        private static function describe_field_change(array $item)
+        {
+            $name = (string) ($item['name'] ?? '');
+            $label = (string) ($item['label'] ?? '');
+            $parts = [$name !== '' ? $name : ($label !== '' ? $label : __('(unnamed)', 'dbvc'))];
+
+            if ((string) ($item['key'] ?? '') !== '') {
+                $parts[] = (string) $item['key'];
+            }
+
+            $group = (string) ($item['group_title'] ?? '') !== ''
+                ? sprintf('%s (%s)', (string) $item['group_title'], (string) ($item['group'] ?? ''))
+                : (string) ($item['group'] ?? '');
+            if ($group !== '') {
+                /* translators: %s: ACF field group */
+                $parts[] = sprintf(__('group: %s', 'dbvc'), $group);
+            }
+
+            if ((string) ($item['path'] ?? '') !== '') {
+                /* translators: %s: names of the parent fields */
+                $parts[] = sprintf(__('in: %s', 'dbvc'), (string) $item['path']);
+            }
+
+            if (! empty($item['attrs']) && is_array($item['attrs'])) {
+                /* translators: %s: comma-separated attribute names */
+                $parts[] = sprintf(__('differs in: %s', 'dbvc'), implode(', ', array_map('strval', $item['attrs'])));
+            }
+
+            return implode(' · ', $parts);
         }
 
         /**
