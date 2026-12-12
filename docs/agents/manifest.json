@@ -1432,7 +1432,8 @@
                         "hook.extension_point.dbvc_visual_editor_bricks_acf_fields_cache_salt.0ed39cd3",
                         "hook.extension_point.dbvc_visual_editor_bricks_acf_fields_cache_size_cap.2fea6cb5",
                         "hook.extension_point.dbvc_visual_editor_bricks_acf_fields_cache_trigger_post_types.834f0c17",
-                        "hook.extension_point.dbvc_visual_editor_bricks_acf_fields_cache_ttl.27080365"
+                        "hook.extension_point.dbvc_visual_editor_bricks_acf_fields_cache_ttl.27080365",
+                        "hook.extension_point.dbvc_visual_editor_bricks_acf_fields_cache_verify_time_limit.ead099a8"
                     ]
                 },
                 {
@@ -1536,7 +1537,8 @@
                 "dbvc_visual_editor_bricks_acf_fields_cache_salt",
                 "dbvc_visual_editor_bricks_acf_fields_cache_size_cap",
                 "dbvc_visual_editor_bricks_acf_fields_cache_trigger_post_types",
-                "dbvc_visual_editor_bricks_acf_fields_cache_ttl"
+                "dbvc_visual_editor_bricks_acf_fields_cache_ttl",
+                "dbvc_visual_editor_bricks_acf_fields_cache_verify_time_limit"
             ],
             "safety": {
                 "classification": "mixed",

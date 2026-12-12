@@ -3,8 +3,8 @@
     "snapshot_status": "observed_unreviewed",
     "repository": {
         "scope": "repository_only",
-        "source_file_count": 505,
-        "source_fingerprint": "sha256:ec61303d4acba6a078b962995b4a7d4c846dddc0fdba63f2f0523bf18727a230",
+        "source_file_count": 506,
+        "source_fingerprint": "sha256:f37a3585ff3ca0e4d499a43c970a335e85c10b62699420a4307e05d90b4d7917",
         "live_runtime_verified": false
     },
     "counts": {
@@ -16,7 +16,7 @@
         "cli_namespaces": 13,
         "database_tables": 49,
         "documentation": 547,
-        "extension_points": 211,
+        "extension_points": 212,
         "hook_listeners": 230,
         "rest_routes": 130,
         "scheduled_hooks": 3,
@@ -7288,7 +7288,7 @@
                 "hook": "dbvc_visual_editor_bricks_acf_fields_cache_enabled",
                 "source_ref": {
                     "path": "addons/visual-editor/src/Performance/Bricks/AcfFieldsCache.php",
-                    "line": 96
+                    "line": 120
                 }
             },
             {
@@ -7310,7 +7310,7 @@
                 "hook": "dbvc_visual_editor_bricks_acf_fields_cache_salt",
                 "source_ref": {
                     "path": "addons/visual-editor/src/Performance/Bricks/AcfFieldsCache.php",
-                    "line": 492
+                    "line": 838
                 }
             },
             {
@@ -7321,7 +7321,7 @@
                 "hook": "dbvc_visual_editor_bricks_acf_fields_cache_size_cap",
                 "source_ref": {
                     "path": "addons/visual-editor/src/Performance/Bricks/AcfFieldsCache.php",
-                    "line": 374
+                    "line": 425
                 }
             },
             {
@@ -7343,7 +7343,18 @@
                 "hook": "dbvc_visual_editor_bricks_acf_fields_cache_ttl",
                 "source_ref": {
                     "path": "addons/visual-editor/src/Performance/Bricks/AcfFieldsCache.php",
-                    "line": 453
+                    "line": 799
+                }
+            },
+            {
+                "discovery_id": "hook.extension_point.dbvc_visual_editor_bricks_acf_fields_cache_verify_time_limit.ead099a8",
+                "kind": "extension_point",
+                "scope": "core",
+                "function": "apply_filters",
+                "hook": "dbvc_visual_editor_bricks_acf_fields_cache_verify_time_limit",
+                "source_ref": {
+                    "path": "addons/visual-editor/src/Performance/Bricks/AcfFieldsCache.php",
+                    "line": 1124
                 }
             },
             {
@@ -7420,7 +7431,7 @@
                 "hook": "dbvc_visual_editor_excluded_post_types",
                 "source_ref": {
                     "path": "addons/visual-editor/bootstrap.php",
-                    "line": 542
+                    "line": 701
                 }
             },
             {
@@ -7431,7 +7442,7 @@
                 "hook": "dbvc_visual_editor_excluded_taxonomies",
                 "source_ref": {
                     "path": "addons/visual-editor/bootstrap.php",
-                    "line": 564
+                    "line": 723
                 }
             },
             {
@@ -7651,7 +7662,7 @@
                 "hook": "dbvc_visual_editor_shared_global_field_names",
                 "source_ref": {
                     "path": "addons/visual-editor/bootstrap.php",
-                    "line": 520
+                    "line": 679
                 }
             },
             {
@@ -8478,7 +8489,7 @@
                 "hook": "after_setup_theme",
                 "source_ref": {
                     "path": "addons/visual-editor/src/Performance/Bricks/AcfFieldsCache.php",
-                    "line": 113
+                    "line": 137
                 }
             },
             {
@@ -9611,7 +9622,7 @@
                 "hook": "rest_post_dispatch",
                 "source_ref": {
                     "path": "addons/visual-editor/bootstrap.php",
-                    "line": 801
+                    "line": 960
                 }
             },
             {
@@ -9743,7 +9754,7 @@
                 "hook": "shutdown",
                 "source_ref": {
                     "path": "addons/visual-editor/bootstrap.php",
-                    "line": 395
+                    "line": 554
                 }
             },
             {
@@ -9776,7 +9787,7 @@
                 "hook": "shutdown",
                 "source_ref": {
                     "path": "addons/visual-editor/src/Performance/Bricks/AcfFieldsCache.php",
-                    "line": 731
+                    "line": 1077
                 }
             },
             {

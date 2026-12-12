@@ -324,7 +324,9 @@ class VisualEditorBricksAcfTagIndexTest extends WP_UnitTestCase
         $meta = DBVC_Visual_Editor_Addon::get_field_meta();
         $this->assertSame('checkbox', $meta[AcfTagIndexShim::OPTION_ENABLED]['input']);
         $this->assertStringContainsString('site-wide', $meta[AcfTagIndexShim::OPTION_ENABLED]['help']);
-        $this->assertStringContainsString('gate: bricks_not_loaded', $meta[AcfTagIndexShim::OPTION_ENABLED]['help']);
+        $this->assertStringNotContainsString('gate:', $meta[AcfTagIndexShim::OPTION_ENABLED]['help'], 'the live status is a separate meta line');
+        $this->assertStringContainsString('gate: bricks_not_loaded', $meta[AcfTagIndexShim::OPTION_ENABLED]['meta']);
+        $this->assertArrayNotHasKey('details', $meta[AcfTagIndexShim::OPTION_ENABLED], 'perf-a has no change list');
 
         $this->assertArrayHasKey(AcfTagIndexShim::OPTION_ENABLED, DBVC_Visual_Editor_Addon::get_all_settings());
 
