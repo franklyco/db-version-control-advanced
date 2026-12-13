@@ -191,7 +191,7 @@ final class MediaIndexBuilder
             return 0;
         }
 
-        $scan_generation = 'vmsg_' . substr(hash('sha256', uniqid('dbvc_media_build', true) . wp_rand()), 0, 20);
+        $scan_generation = GenerationIds::scan();
         $scanned = $this->scanner->scan([$candidate], $scan_generation);
         if (is_wp_error($scanned)) {
             return 0;

@@ -97,7 +97,7 @@ When this manifest ships with the plugin, administrators can review the same cur
 <!-- BEGIN GENERATED AGENT INDEX -->
 ### Current inventory
 
-- **73** curated records cover **636** enforced discovery surfaces; **0** are unmapped.
+- **73** curated records cover **637** enforced discovery surfaces; **0** are unmapped.
 - Source discovery identifies **142** WP-CLI leaf commands and **130** REST registrations.
 - Opportunity dispositions: **0** candidate, **0** needs review, **12** covered elsewhere, **6** deferred, **9** not recommended for further parity, and **46** unreviewed.
 

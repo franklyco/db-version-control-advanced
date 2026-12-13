@@ -51,6 +51,9 @@ final class AcfFieldsCache
     public const DEFAULT_SIZE_CAP = 8 * 1024 * 1024;
     public const REGISTRAR_SCAN_FILE_CAP = 20000;
     public const REGISTRAR_SCAN_TIME_BUDGET = 2.0;
+    public const DEFAULT_VERIFY_TIME_LIMIT = 120;
+    public const CHANGES_CAP = 50;
+    public const CHANGES_STRING_CAP = 100;
 
     /**
      * @var string
@@ -76,6 +79,27 @@ final class AcfFieldsCache
      * @var bool salt already bumped during this request
      */
     private static $bumped = false;
+
+    /**
+     * @var callable|null stands in for set_time_limit(); see useTimeLimitSetter()
+     */
+    private static $timeLimitSetter = null;
+
+    /**
+     * @var callable|null stands in for ini_get('max_execution_time'); see useTimeLimitReader()
+     */
+    private static $timeLimitReader = null;
+
+    /**
+     * @var array<int, mixed>|null the stored build performSeed() rejected on a
+     *                             fingerprint mismatch, kept until capture() diffs it
+     */
+    private static $previousFields = null;
+
+    /**
+     * @var bool|null test seam for contextAllowsSeed(); see useSeedContext()
+     */
+    private static $seedContextOverride = null;
 
     // ---------------------------------------------------------------------
     // Switch, registration, gate
@@ -195,6 +219,10 @@ final class AcfFieldsCache
      */
     public static function contextAllowsSeed()
     {
+        if (self::$seedContextOverride !== null) {
+            return self::$seedContextOverride;
+        }
+
         if (! function_exists('bricks_is_ajax_call') || ! function_exists('bricks_is_rest_call')) {
             return false;
         }
@@ -204,6 +232,19 @@ final class AcfFieldsCache
         }
 
         return true;
+    }
+
+    /**
+     * Test seam: force contextAllowsSeed() (null restores the real check).
+     * The test environment has no Bricks helpers, so the seed/capture path
+     * is otherwise unreachable there.
+     *
+     * @param bool|null $allowed
+     * @return void
+     */
+    public static function useSeedContext($allowed)
+    {
+        self::$seedContextOverride = $allowed === null ? null : (bool) $allowed;
     }
 
     // ---------------------------------------------------------------------
@@ -261,6 +302,8 @@ final class AcfFieldsCache
 
         if ($payload['fingerprint'] !== $fingerprint) {
             self::$missReason = 'fingerprint_mismatch';
+            // Already decoded: keep it so capture() can record what the rebuild changed.
+            self::$previousFields = $payload['fields'];
             return 'miss';
         }
 
@@ -282,8 +325,12 @@ final class AcfFieldsCache
         }
 
         if (! self::contextAllowsSeed()) {
+            self::$previousFields = null;
             return;
         }
+
+        $previous = self::$previousFields;
+        self::$previousFields = null;
 
         try {
             $fields = wp_cache_get(self::bricksCacheKey(), self::WP_CACHE_GROUP);
@@ -293,7 +340,7 @@ final class AcfFieldsCache
                 return;
             }
 
-            $stored = self::storeFields($fields, 'capture');
+            $stored = self::storeFields($fields, 'capture', $previous);
             self::$state = $stored === 'stored' ? ($stored . (self::$state === 'not_verified' ? '_unverified' : '')) : $stored;
         } catch (Throwable $e) {
             self::$state = 'error:' . get_class($e);
@@ -359,11 +406,15 @@ final class AcfFieldsCache
     /**
      * Persist a fields array as the current payload.
      *
-     * @param array<int, mixed> $fields
-     * @param string            $source capture|cron|verify
+     * When the build it replaces is passed as $previous, the field-level
+     * difference is recorded in meta `last_changes` (identifiers only).
+     *
+     * @param array<int, mixed>      $fields
+     * @param string                 $source   capture|cron|verify
+     * @param array<int, mixed>|null $previous the stored build this one replaces, when already decoded
      * @return string stored|payload_too_large|encode_failed
      */
-    public static function storeFields(array $fields, $source)
+    public static function storeFields(array $fields, $source, $previous = null)
     {
         $encoded = self::encode($fields);
 
@@ -393,7 +444,7 @@ final class AcfFieldsCache
             self::ttl()
         );
 
-        self::updateMeta([
+        $meta = [
             'built_at' => time(),
             'built_by' => $source,
             'bytes' => strlen($encoded),
@@ -401,9 +452,304 @@ final class AcfFieldsCache
             'fingerprint' => $fingerprint,
             'registrars' => count($registrars),
             'locale' => self::locale(),
-        ]);
+        ];
+
+        if (is_array($previous) && $previous !== $fields) {
+            $changes = self::recordableChanges($previous, $fields, $source);
+
+            if ($changes !== null) {
+                $meta['last_changes'] = $changes;
+            }
+        }
+
+        self::updateMeta($meta);
 
         return 'stored';
+    }
+
+    // ---------------------------------------------------------------------
+    // Field-level change record
+    // ---------------------------------------------------------------------
+
+    /**
+     * The diff as stored in meta `last_changes`, or null when there is
+     * nothing to record (no field-level difference) or the diff failed.
+     *
+     * @param array<int, mixed> $previous
+     * @param array<int, mixed> $current
+     * @param string            $source
+     * @return array<string, mixed>|null
+     */
+    private static function recordableChanges(array $previous, array $current, $source)
+    {
+        try {
+            $diff = self::diffFields($previous, $current);
+        } catch (Throwable $e) {
+            return null; // never let the report block storing the build
+        }
+
+        if (array_sum($diff['totals']) === 0 && ! $diff['reordered']) {
+            return null;
+        }
+
+        return array_merge(
+            [
+                'scan' => (string) $source === 'verify' ? 'verify' : 'rebuild',
+                'source' => (string) $source,
+                'at' => time(),
+            ],
+            $diff
+        );
+    }
+
+    /**
+     * How many fields differ between two builds, counted by field key.
+     *
+     * The sum of added, removed and changed fields (nested sub-fields
+     * included), so a field group inserted mid-list counts only its own
+     * fields rather than every field after it. `reordered` is true when the
+     * shared top-level fields only moved. Falls back to a by-position count
+     * when the key diff fails or finds nothing although the builds differ.
+     *
+     * @param array<int, mixed> $previous
+     * @param array<int, mixed> $current
+     * @return array{differing: int, reordered: bool}
+     */
+    public static function countDifferingFields(array $previous, array $current)
+    {
+        if ($previous === $current) {
+            return ['differing' => 0, 'reordered' => false];
+        }
+
+        try {
+            $diff = self::diffFields($previous, $current, 0);
+            $differing = (int) array_sum($diff['totals']);
+
+            if ($differing > 0 || $diff['reordered']) {
+                return ['differing' => $differing, 'reordered' => (bool) $diff['reordered']];
+            }
+        } catch (Throwable $e) {
+            // fall through to the by-position count
+        }
+
+        $differing = 0;
+        $count = max(count($previous), count($current));
+        for ($index = 0; $index < $count; $index++) {
+            if (($previous[$index] ?? null) !== ($current[$index] ?? null)) {
+                $differing++;
+            }
+        }
+
+        return ['differing' => $differing, 'reordered' => false];
+    }
+
+    /**
+     * Field-level difference between two Bricks ACF field lists, by field key.
+     *
+     * Nested `sub_fields` and flexible-content `layouts[].sub_fields` are
+     * compared node by node (a node's own attributes, with its children
+     * reduced to their ordered key list), so a changed sub-field is reported
+     * as that sub-field, not as its whole group. Each list is capped at $cap;
+     * `totals` keeps the real counts. Items carry identifiers and the names
+     * of differing attributes only, never attribute values.
+     *
+     * @param array<int, mixed> $previous
+     * @param array<int, mixed> $current
+     * @param int               $cap
+     * @return array{added: array<int, array<string, mixed>>, removed: array<int, array<string, mixed>>, changed: array<int, array<string, mixed>>, totals: array{added: int, removed: int, changed: int}, reordered: bool, previous_fields: int, current_fields: int, cap: int}
+     */
+    public static function diffFields(array $previous, array $current, $cap = self::CHANGES_CAP)
+    {
+        $cap = max(0, (int) $cap);
+        $before = self::indexFields($previous);
+        $after = self::indexFields($current);
+        $result = [
+            'added' => [],
+            'removed' => [],
+            'changed' => [],
+            'totals' => ['added' => 0, 'removed' => 0, 'changed' => 0],
+            'reordered' => false,
+            'previous_fields' => count($previous),
+            'current_fields' => count($current),
+            'cap' => $cap,
+        ];
+        $groupTitles = [];
+
+        foreach ($after as $id => $node) {
+            if (! isset($before[$id])) {
+                if (++$result['totals']['added'] <= $cap) {
+                    $result['added'][] = self::describeNode($node, $groupTitles);
+                }
+                continue;
+            }
+
+            if ($node['own'] !== $before[$id]['own']) {
+                if (++$result['totals']['changed'] <= $cap) {
+                    $item = self::describeNode($node, $groupTitles);
+                    $item['attrs'] = self::differingAttributes($before[$id]['own'], $node['own']);
+                    $result['changed'][] = $item;
+                }
+            }
+        }
+
+        foreach ($before as $id => $node) {
+            if (! isset($after[$id]) && ++$result['totals']['removed'] <= $cap) {
+                $result['removed'][] = self::describeNode($node, $groupTitles);
+            }
+        }
+
+        $topBefore = array_keys(array_filter($before, static function ($node) { return $node['top']; }));
+        $topAfter = array_keys(array_filter($after, static function ($node) { return $node['top']; }));
+        $common = array_values(array_intersect($topAfter, $topBefore));
+        $result['reordered'] = $common !== array_values(array_intersect($topBefore, $topAfter));
+
+        return $result;
+    }
+
+    /**
+     * @param array<int, mixed> $fields
+     * @return array<string, array{own: array<string, mixed>, key: string, name: string, label: string, path: string, group: string, top: bool}>
+     */
+    private static function indexFields(array $fields)
+    {
+        $index = [];
+        $stack = [];
+
+        foreach (array_reverse($fields) as $field) {
+            $stack[] = [$field, [], '', true];
+        }
+
+        while ($stack !== []) {
+            [$field, $ancestors, $group, $top] = array_pop($stack);
+
+            if (! is_array($field)) {
+                continue;
+            }
+
+            $key = isset($field['key']) && is_scalar($field['key']) ? (string) $field['key'] : '';
+            $name = isset($field['name']) && is_scalar($field['name']) ? (string) $field['name'] : '';
+            $label = isset($field['label']) && is_scalar($field['label']) ? (string) $field['label'] : '';
+
+            if ($top) {
+                $group = isset($field['parent']) && is_scalar($field['parent']) ? (string) $field['parent'] : '';
+            }
+
+            $id = $key !== '' ? $key : 'name:' . $name . '@' . implode('/', $ancestors);
+            $base = $id;
+            for ($n = 2; isset($index[$id]); $n++) {
+                $id = $base . '#' . $n; // same key twice (clones): keep both, in order
+            }
+
+            $own = $field;
+            $children = [];
+            $segment = $name !== '' ? $name : ($label !== '' ? $label : $key);
+
+            if (isset($field['sub_fields']) && is_array($field['sub_fields'])) {
+                $own['sub_fields'] = [];
+                foreach ($field['sub_fields'] as $child) {
+                    $own['sub_fields'][] = is_array($child) && isset($child['key']) && is_scalar($child['key']) ? (string) $child['key'] : null;
+                    $children[] = [$child, array_merge($ancestors, [$segment]), $group, false];
+                }
+            }
+
+            if (isset($field['layouts']) && is_array($field['layouts'])) {
+                $own['layouts'] = [];
+                foreach ($field['layouts'] as $layoutKey => $layout) {
+                    if (! is_array($layout)) {
+                        $own['layouts'][$layoutKey] = $layout;
+                        continue;
+                    }
+                    $layoutOwn = $layout;
+                    $layoutOwn['sub_fields'] = [];
+                    $layoutName = isset($layout['name']) && is_scalar($layout['name']) ? (string) $layout['name'] : (string) $layoutKey;
+                    foreach ((array) ($layout['sub_fields'] ?? []) as $child) {
+                        $layoutOwn['sub_fields'][] = is_array($child) && isset($child['key']) && is_scalar($child['key']) ? (string) $child['key'] : null;
+                        $children[] = [$child, array_merge($ancestors, [$segment, $layoutName]), $group, false];
+                    }
+                    $own['layouts'][$layoutKey] = $layoutOwn;
+                }
+            }
+
+            $index[$id] = [
+                'own' => $own,
+                'key' => $key,
+                'name' => $name,
+                'label' => $label,
+                'path' => implode(' › ', $ancestors),
+                'group' => $group,
+                'top' => $top,
+            ];
+
+            foreach (array_reverse($children) as $child) {
+                $stack[] = $child;
+            }
+        }
+
+        return $index;
+    }
+
+    /**
+     * @param array<string, mixed> $node
+     * @param array<string, string> $groupTitles request memo
+     * @return array<string, string>
+     */
+    private static function describeNode(array $node, array &$groupTitles)
+    {
+        $group = (string) $node['group'];
+
+        if ($group !== '' && ! array_key_exists($group, $groupTitles)) {
+            $groupTitles[$group] = '';
+            if (function_exists('acf_get_field_group')) {
+                $fieldGroup = acf_get_field_group($group);
+                $groupTitles[$group] = is_array($fieldGroup) && isset($fieldGroup['title']) && is_scalar($fieldGroup['title']) ? (string) $fieldGroup['title'] : '';
+            }
+        }
+
+        return [
+            'key' => self::clip($node['key']),
+            'name' => self::clip($node['name']),
+            'label' => self::clip($node['label']),
+            'path' => self::clip($node['path']),
+            'group' => self::clip($group),
+            'group_title' => self::clip($group !== '' ? $groupTitles[$group] : ''),
+        ];
+    }
+
+    /**
+     * Names (not values) of the attributes that differ, capped at 10.
+     *
+     * @param array<string, mixed> $before
+     * @param array<string, mixed> $after
+     * @return array<int, string>
+     */
+    private static function differingAttributes(array $before, array $after)
+    {
+        $names = [];
+
+        foreach (array_unique(array_merge(array_keys($before), array_keys($after))) as $attribute) {
+            if (! array_key_exists($attribute, $before) || ! array_key_exists($attribute, $after) || $before[$attribute] !== $after[$attribute]) {
+                $names[] = self::clip((string) $attribute);
+            }
+        }
+
+        return array_slice($names, 0, 10);
+    }
+
+    /**
+     * @param string $value
+     * @return string
+     */
+    private static function clip($value)
+    {
+        $value = (string) $value;
+
+        if (strlen($value) <= self::CHANGES_STRING_CAP) {
+            return $value;
+        }
+
+        return function_exists('mb_strcut')
+            ? mb_strcut($value, 0, self::CHANGES_STRING_CAP - 3, 'UTF-8') . '...'
+            : substr($value, 0, self::CHANGES_STRING_CAP - 3) . '...';
     }
 
     /**
@@ -743,11 +1089,118 @@ final class AcfFieldsCache
     }
 
     /**
-     * @return void
+     * WP-Cron handler for the daily verify. The event can run last in a batch that
+     * has already spent most of the request's time limit on other overdue jobs, such
+     * as update checks, so it restarts the limit before verifying, the way core's
+     * long-running tasks do. It only ever raises the limit (see verifyTimeLimitFor()),
+     * so later events in the batch, and unlimited WP-CLI runs, keep their budget.
+     * The verify takes about 2 s of CPU on a 550-field site. See open finding OF-3.
+     *
+     * @return array<string, mixed> the verify() result
      */
     public static function onVerifyCron()
     {
-        self::verify(true);
+        self::resetVerifyTimeLimit();
+
+        return self::verify(true);
+    }
+
+    /**
+     * Restart PHP's time limit for the verify, never lowering it.
+     *
+     * @return void
+     */
+    private static function resetVerifyTimeLimit()
+    {
+        /**
+         * Filters the minimum time limit, in seconds, that the ACF fields cache's verify
+         * cron event restarts before it runs. The limit is only ever raised: a request
+         * with a longer limit restarts at its own value, and an unlimited request (for
+         * example WP-CLI) stays unlimited. 0 removes the limit; a negative or
+         * non-numeric value, such as false, leaves the request's current limit alone.
+         *
+         * @param int $seconds Default 120.
+         */
+        $seconds = apply_filters('dbvc_visual_editor_bricks_acf_fields_cache_verify_time_limit', self::DEFAULT_VERIFY_TIME_LIMIT);
+
+        $current = self::$timeLimitReader !== null
+            ? (int) call_user_func(self::$timeLimitReader)
+            : (int) ini_get('max_execution_time');
+
+        $apply = self::verifyTimeLimitFor($current, $seconds);
+
+        if ($apply === null) {
+            return;
+        }
+
+        if (self::$timeLimitSetter !== null) {
+            call_user_func(self::$timeLimitSetter, $apply);
+
+            return;
+        }
+
+        if (function_exists('set_time_limit')) {
+            // A host may refuse the call; the verify runs either way.
+            @set_time_limit($apply); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+        }
+    }
+
+    /**
+     * The limit to restart before the verify, or null to leave the request alone.
+     * set_time_limit() both restarts the counter and replaces the limit, so the value
+     * is never lower than the request's own limit and never caps an unlimited one.
+     *
+     * A non-numeric budget leaves the request alone: casting false or null to int
+     * would give 0, which lifts the limit, the opposite of switching the restart off.
+     *
+     * @param int   $current the request's max_execution_time (0 = unlimited)
+     * @param mixed $budget  the filtered budget (0 = unlimited; negative or non-numeric = leave alone)
+     * @return int|null
+     */
+    public static function verifyTimeLimitFor($current, $budget)
+    {
+        if (! is_numeric($budget)) {
+            return null;
+        }
+
+        $current = (int) $current;
+        $budget = (int) $budget;
+
+        if ($budget < 0 || $current <= 0) {
+            return null;
+        }
+
+        if ($budget === 0) {
+            return 0;
+        }
+
+        return max($current, $budget);
+    }
+
+    /**
+     * Test seam: route the verify cron's time-limit reset through $setter instead of
+     * set_time_limit(), which would otherwise cap the rest of a PHPUnit run. Pass null,
+     * or call reset(), to restore set_time_limit().
+     *
+     * @param callable|null $setter receives the seconds to apply
+     * @return void
+     */
+    public static function useTimeLimitSetter($setter)
+    {
+        self::$timeLimitSetter = is_callable($setter) ? $setter : null;
+    }
+
+    /**
+     * Test seam: report $reader's value as the request's max_execution_time instead of
+     * ini_get(). PHPUnit runs under the CLI, where the limit is 0 (unlimited). Pass
+     * null, or call reset(), to restore ini_get().
+     *
+     * @param callable|null $reader returns the current limit in seconds
+     * @return void
+     */
+    public static function useTimeLimitReader($reader)
+    {
+        self::$timeLimitReader = is_callable($reader) ? $reader : null;
     }
 
     /**
@@ -849,24 +1302,20 @@ final class AcfFieldsCache
             return $result;
         }
 
-        $differing = 0;
-        $count = max(count($fresh), count($payload['fields']));
-        for ($index = 0; $index < $count; $index++) {
-            if (($fresh[$index] ?? null) !== ($payload['fields'][$index] ?? null)) {
-                $differing++;
-            }
-        }
-        $result['differing'] = $differing;
         $identical = $fresh === $payload['fields'];
+        $count = $identical ? ['differing' => 0, 'reordered' => false] : self::countDifferingFields($payload['fields'], $fresh);
+        $differing = $count['differing'];
+        $result['differing'] = $differing;
 
         if ($persist) {
             update_option(self::OPTION_VERIFIED, $pin);
-            $meta = ['last_verify_at' => time(), 'last_verify_ok' => $identical, 'last_verify_differing' => $differing];
+            $meta = ['last_verify_at' => time(), 'last_verify_ok' => $identical, 'last_verify_differing' => $differing, 'last_verify_reordered' => $count['reordered']];
 
             if (! $identical) {
-                self::storeFields($fresh, 'verify');
+                self::storeFields($fresh, 'verify', $payload['fields']);
                 $meta['last_divergence_at'] = time();
                 $meta['last_divergence_differing'] = $differing;
+                $meta['last_divergence_reordered'] = $count['reordered'];
             }
 
             self::updateMeta($meta);
@@ -937,6 +1386,10 @@ final class AcfFieldsCache
         self::$registered = false;
         self::$fingerprintMemo = null;
         self::$bumped = false;
+        self::$timeLimitSetter = null;
+        self::$timeLimitReader = null;
+        self::$previousFields = null;
+        self::$seedContextOverride = null;
         remove_action('after_setup_theme', [self::class, 'arm'], 0);
         remove_action(self::CRON_WARM, [self::class, 'onWarmCron']);
         remove_action(self::CRON_VERIFY, [self::class, 'onVerifyCron']);

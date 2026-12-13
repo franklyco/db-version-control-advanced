@@ -202,6 +202,80 @@ final class SettingsPage
     }
 
     /**
+     * Optional live-status line declared in field meta as `meta => string`,
+     * rendered small, directly under the description. Plain text, escaped.
+     *
+     * @param array<string, mixed> $field_meta
+     * @return void
+     */
+    private function renderMeta(array $field_meta)
+    {
+        $meta = isset($field_meta['meta']) && is_scalar($field_meta['meta']) ? (string) $field_meta['meta'] : '';
+
+        if ($meta === '') {
+            return;
+        }
+        ?>
+        <span class="description dbvc-ve-setting-meta" style="display:block;margin-top:4px;font-size:11px;line-height:1.5;color:#646970;"><?php echo esc_html($meta); ?></span>
+        <?php
+    }
+
+    /**
+     * Optional collapsible block declared in field meta as
+     * `details => [ 'summary' => text, 'intro' => text, 'sections' => [ [ 'heading' => text, 'items' => [ text, … ] ], … ], 'footer' => text ]`.
+     * Native <details>, collapsed by default; every string is escaped.
+     *
+     * @param array<string, mixed> $field_meta
+     * @return void
+     */
+    private function renderDetails(array $field_meta)
+    {
+        $details = isset($field_meta['details']) && is_array($field_meta['details']) ? $field_meta['details'] : [];
+        $summary = isset($details['summary']) && is_scalar($details['summary']) ? (string) $details['summary'] : '';
+
+        if ($summary === '') {
+            return;
+        }
+
+        $intro = isset($details['intro']) && is_scalar($details['intro']) ? (string) $details['intro'] : '';
+        $footer = isset($details['footer']) && is_scalar($details['footer']) ? (string) $details['footer'] : '';
+        $sections = isset($details['sections']) && is_array($details['sections']) ? $details['sections'] : [];
+        ?>
+        <details class="dbvc-ve-setting-details" style="margin:-6px 0 12px 24px;font-size:12px;color:#50575e;">
+            <summary style="cursor:pointer;"><?php echo esc_html($summary); ?></summary>
+            <?php if ($intro !== '') : ?>
+                <p style="margin:6px 0;font-size:12px;"><?php echo esc_html($intro); ?></p>
+            <?php endif; ?>
+            <?php foreach ($sections as $section) :
+                if (! is_array($section)) {
+                    continue;
+                }
+                $heading = isset($section['heading']) && is_scalar($section['heading']) ? (string) $section['heading'] : '';
+                $items = isset($section['items']) && is_array($section['items']) ? $section['items'] : [];
+                ?>
+                <?php if ($heading !== '') : ?>
+                    <p style="margin:8px 0 2px;font-size:12px;"><strong><?php echo esc_html($heading); ?></strong></p>
+                <?php endif; ?>
+                <?php if ($items !== []) : ?>
+                    <ul style="margin:0 0 0 18px;list-style:disc;">
+                        <?php foreach ($items as $item) :
+                            if (! is_scalar($item)) {
+                                continue;
+                            }
+                            ?>
+                            <li style="margin:0;"><code style="font-size:11px;background:none;padding:0;"><?php echo esc_html((string) $item); ?></code></li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+            <?php endforeach; ?>
+            <?php if ($footer !== '') : ?>
+                <p style="margin:6px 0;font-size:12px;"><?php echo esc_html($footer); ?></p>
+            <?php endif; ?>
+        </details>
+        <?php
+    }
+
+    /**
      * @param string               $field_key
      * @param array<string, mixed> $field_meta
      * @param string               $field_value
@@ -224,9 +298,11 @@ final class SettingsPage
                 <?php if ($field_help !== '') : ?>
                     <br><small class="description"><?php echo esc_html($field_help); ?></small>
                 <?php endif; ?>
+                <?php $this->renderMeta($field_meta); ?>
                 <?php $this->renderActions($field_meta); ?>
             </p>
             <?php
+            $this->renderDetails($field_meta);
             return;
         }
 
@@ -238,8 +314,10 @@ final class SettingsPage
                 <?php if ($field_help !== '') : ?>
                     <br><small class="description"><?php echo esc_html($field_help); ?></small>
                 <?php endif; ?>
+                <?php $this->renderMeta($field_meta); ?>
             </p>
             <?php
+            $this->renderDetails($field_meta);
             return;
         }
 
@@ -250,7 +328,9 @@ final class SettingsPage
             <?php if ($field_help !== '') : ?>
                 <br><small class="description"><?php echo esc_html($field_help); ?></small>
             <?php endif; ?>
+            <?php $this->renderMeta($field_meta); ?>
         </p>
         <?php
+        $this->renderDetails($field_meta);
     }
 }

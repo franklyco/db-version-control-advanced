@@ -121,6 +121,9 @@ final class VisualEditorMediaIndexRebuildTest extends WP_UnitTestCase
         if (post_type_exists('dbvc_rbld_extra')) {
             unregister_post_type('dbvc_rbld_extra');
         }
+        if (post_type_exists('dbvc_rbld_plain')) {
+            unregister_post_type('dbvc_rbld_plain');
+        }
         foreach ($this->previous_options as $option_name => $value) {
             if ($value === '__dbvc_missing_option__') {
                 delete_option($option_name);
@@ -424,6 +427,102 @@ final class VisualEditorMediaIndexRebuildTest extends WP_UnitTestCase
         $this->assertSame(2, $this->store->countEntities(['generation' => $this->store->currentGeneration()]));
     }
 
+    /**
+     * OF-2: the scan generation ids are minted with PHP's own randomness, so they exist
+     * before pluggable.php loads, and they keep the `vmsg_` + lowercase hex shape the
+     * scanner accepts.
+     */
+    public function test_generation_ids_are_minted_before_pluggable_functions_load(): void
+    {
+        $GLOBALS['dbvc_test_before_pluggables'] = true;
+        try {
+            $first = \Dbvc\VisualEditor\MediaManager\GenerationIds::scan();
+            $second = \Dbvc\VisualEditor\MediaManager\GenerationIds::scan();
+            $index = \Dbvc\VisualEditor\MediaManager\GenerationIds::index();
+        } finally {
+            unset($GLOBALS['dbvc_test_before_pluggables']);
+        }
+
+        $this->assertMatchesRegularExpression('/^vmsg_[0-9a-f]{20}$/', $first);
+        $this->assertMatchesRegularExpression('/^vmsg_[0-9a-f]{20}$/', $second);
+        $this->assertMatchesRegularExpression('/^vmig_[0-9a-f]{20}$/', $index);
+        $this->assertNotSame($first, $second);
+
+        $catalog = new \Dbvc\VisualEditor\MediaManager\AcfMediaFieldCatalog(
+            new \Dbvc\VisualEditor\MediaManager\EligibilityPolicy(new \Dbvc\VisualEditor\Permissions\CapabilityManager(), true)
+        );
+        $scanner = new \Dbvc\VisualEditor\MediaManager\MediaScanService(
+            $catalog,
+            new \Dbvc\VisualEditor\MediaManager\MediaAssignmentValueClassifier()
+        );
+        $this->assertIsArray($scanner->scan([], $first), 'The scanner must accept a minted scan generation.');
+    }
+
+    /**
+     * OF-2: the index build mints a scan generation per candidate. Reaching it before
+     * pluggable.php loads must not fatal on wp_rand(). The candidates carry no media
+     * fields, so nothing past the generation id needs a pluggable function either.
+     * The scanner reaches the ACF catalog only after it has accepted the generation,
+     * so a catalog visit per post shows each scan ran.
+     */
+    public function test_index_build_runs_before_pluggable_functions_load(): void
+    {
+        $this->registerPlainPostType();
+        $ids = $this->createPlainPosts(2);
+        $builder = $this->makeBuilder();
+        $visited = [];
+        $this->recordCatalogVisits($visited);
+
+        $GLOBALS['dbvc_test_before_pluggables'] = true;
+        try {
+            $result = $builder->runChunk(50);
+        } finally {
+            unset($GLOBALS['dbvc_test_before_pluggables']);
+        }
+
+        $this->assertSame(2, $result['processed']);
+        $this->assertSame(0, $result['indexed']);
+        $this->assertTrue($result['complete']);
+        sort($ids);
+        $this->assertSame($ids, $this->uniqueSorted($visited), 'each candidate must reach the scanner\'s catalog');
+    }
+
+    /**
+     * OF-2: the invalidator mints a scan generation for each reindex. Reaching it
+     * before pluggable.php loads must not fatal on wp_rand(); the scan must still run
+     * and drop the stale row of an entity that no longer carries media fields.
+     *
+     * Only the generation id is under test. The invalidator's capability-scoped
+     * eligibility check calls current_user_can(), which a real early boot would not
+     * have either; the shims stand in for wp_rand() and wp_salt() only.
+     */
+    public function test_reindex_runs_before_pluggable_functions_load(): void
+    {
+        wp_set_current_user(self::factory()->user->create(['role' => 'administrator']));
+        $this->registerPlainPostType();
+        $post_id = $this->createPlainPosts(1)[0];
+        $this->assertGreaterThan(0, $this->store->upsertEntity([
+            'entity_type' => 'post',
+            'entity_id' => $post_id,
+            'entity_subtype' => 'dbvc_rbld_plain',
+            'label' => 'Stale row',
+            'missing_count' => 1,
+        ]));
+        $invalidator = $this->makeInvalidator();
+        $visited = [];
+        $this->recordCatalogVisits($visited);
+
+        $GLOBALS['dbvc_test_before_pluggables'] = true;
+        try {
+            $invalidator->reindexEntity('post', 'dbvc_rbld_plain', $post_id);
+        } finally {
+            unset($GLOBALS['dbvc_test_before_pluggables']);
+        }
+
+        $this->assertSame([$post_id], $this->uniqueSorted($visited), 'the reindex must reach the scanner\'s catalog');
+        $this->assertNull($this->store->getEntity('post', $post_id, 'dbvc_rbld_plain'));
+    }
+
     public function test_upgrade_leaves_a_current_identity_key_and_index_alone(): void
     {
         $this->createPosts(2);
@@ -550,6 +649,69 @@ final class VisualEditorMediaIndexRebuildTest extends WP_UnitTestCase
                 'post_type' => 'dbvc_rbld',
                 'post_status' => 'publish',
                 'post_title' => 'Rebuild ' . $i,
+            ]);
+        }
+
+        return $ids;
+    }
+
+    /**
+     * A public post type no ACF field group targets and without thumbnail support, so
+     * its posts are indexable but carry no supported media fields.
+     *
+     * @return void
+     */
+    private function registerPlainPostType()
+    {
+        register_post_type('dbvc_rbld_plain', [
+            'label' => 'Plain Rebuild Content',
+            'public' => true,
+            'show_ui' => true,
+            'supports' => ['title'],
+        ]);
+    }
+
+    /**
+     * Record the post id of every ACF catalog visibility check, keeping the seeded
+     * visibility answers.
+     *
+     * @param array<int, int> $visited
+     * @return void
+     */
+    private function recordCatalogVisits(array &$visited)
+    {
+        $inner = $GLOBALS['dbvc_test_acf_group_visibility'];
+        $GLOBALS['dbvc_test_acf_group_visibility'] = static function ($group, $screen) use ($inner, &$visited) {
+            $visited[] = absint($screen['post_id'] ?? 0);
+
+            return (bool) call_user_func($inner, $group, $screen);
+        };
+    }
+
+    /**
+     * @param array<int, int> $values
+     * @return array<int, int>
+     */
+    private function uniqueSorted(array $values)
+    {
+        $values = array_values(array_unique($values));
+        sort($values);
+
+        return $values;
+    }
+
+    /**
+     * @param int $count
+     * @return array<int, int>
+     */
+    private function createPlainPosts($count)
+    {
+        $ids = [];
+        for ($i = 0; $i < $count; $i++) {
+            $ids[] = self::factory()->post->create([
+                'post_type' => 'dbvc_rbld_plain',
+                'post_status' => 'publish',
+                'post_title' => 'Plain ' . $i,
             ]);
         }
 
